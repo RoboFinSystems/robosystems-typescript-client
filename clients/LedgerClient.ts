@@ -37,6 +37,7 @@ import {
   changeCalendarStart,
   closePeriod,
   computeMetrics,
+  confirmMappingAssociation,
   consolidationWorksheet,
   createAgent,
   createDimension,
@@ -115,6 +116,7 @@ import type {
   ClosePeriodOperation,
   ComputeMetricsRequest,
   ComputeMetricsResponse,
+  ConfirmMappingAssociationOperation,
   ConsolidationProposal,
   ConsolidationWorksheetRequest,
   ConsolidationWorksheetResponse,
@@ -2199,6 +2201,21 @@ export class LedgerClient {
       createMappingAssociation({ ...o, path: { graph_id: graphId }, body })
     )
     return this.requireResult('Create mapping association', envelope.result)
+  }
+
+  /**
+   * Confirm a mapping association: a person has reviewed it and it is right.
+   * Stamps `approved_by` on the association and returns it, so it no longer
+   * reads as awaiting review. Not available over MCP.
+   */
+  async confirmMappingAssociation(
+    graphId: string,
+    body: ConfirmMappingAssociationOperation
+  ): Promise<AssociationResponse> {
+    const envelope = await this.callOperation('Confirm mapping association', (o) =>
+      confirmMappingAssociation({ ...o, path: { graph_id: graphId }, body })
+    )
+    return this.requireResult('Confirm mapping association', envelope.result)
   }
 
   /** Delete a mapping association. */

@@ -1609,6 +1609,31 @@ describe('LedgerClient', () => {
     })
   })
 
+  describe('confirmMappingAssociation', () => {
+    it('confirms the association and returns it with its reviewer', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('confirm-mapping-association', {
+          id: 'assoc_1',
+          approved_by: 'user_1',
+          confidence: 0.72,
+        })
+      )
+      const confirmed = await client.confirmMappingAssociation('graph_1', {
+        mapping_id: 'map_1',
+        association_id: 'assoc_1',
+      })
+      expect(confirmed.approved_by).toBe('user_1')
+      const req = mockFetch.mock.calls[0][0] as Request
+      expect(req.url).toBe(
+        'http://localhost:8000/extensions/roboledger/graph_1/operations/confirm-mapping-association'
+      )
+      expect(JSON.parse(await req.text())).toEqual({
+        mapping_id: 'map_1',
+        association_id: 'assoc_1',
+      })
+    })
+  })
+
   describe('closePeriod', () => {
     it('reports a shadow close with the gates it recorded', async () => {
       mockFetch.mockResolvedValueOnce(

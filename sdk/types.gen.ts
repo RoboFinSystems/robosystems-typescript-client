@@ -2425,6 +2425,26 @@ export type ComputedMetricLite = {
 };
 
 /**
+ * ConfirmMappingAssociationOperation
+ *
+ * Confirm a mapping edge: a person has reviewed it and it is right.
+ */
+export type ConfirmMappingAssociationOperation = {
+    /**
+     * Mapping Id
+     *
+     * The mapping structure containing the association.
+     */
+    mapping_id: string;
+    /**
+     * Association Id
+     *
+     * The association edge to confirm.
+     */
+    association_id: string;
+};
+
+/**
  * ConnectionLite
  *
  * Connection (= Association) projection.
@@ -33787,6 +33807,70 @@ export type CreateMappingAssociationResponses = {
 };
 
 export type CreateMappingAssociationResponse = CreateMappingAssociationResponses[keyof CreateMappingAssociationResponses];
+
+export type ConfirmMappingAssociationData = {
+    body: ConfirmMappingAssociationOperation;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboledger/{graph_id}/operations/confirm-mapping-association';
+};
+
+export type ConfirmMappingAssociationErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type ConfirmMappingAssociationError = ConfirmMappingAssociationErrors[keyof ConfirmMappingAssociationErrors];
+
+export type ConfirmMappingAssociationResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopeAssociationResponse;
+};
+
+export type ConfirmMappingAssociationResponse = ConfirmMappingAssociationResponses[keyof ConfirmMappingAssociationResponses];
 
 export type DeleteMappingAssociationData = {
     body: DeleteMappingAssociationOperation;
