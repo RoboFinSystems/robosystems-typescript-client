@@ -12,15 +12,15 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    timeout-minutes: 5
+    timeout-minutes: 8
 
     # 22 is the oldest Node still in support; 24 is the LTS the consuming
     # apps now run on. Testing only the newest would leave consumers on 22
-    # unverified. engines.node (>=24) matches this matrix floor.
+    # unverified. engines.node (>=22) matches this matrix floor.
     strategy:
       fail-fast: false
       matrix:
-        node-version: ['24', '26']
+        node-version: ['22', '24', '26']
 
     steps:
       - name: Checkout
@@ -62,4 +62,7 @@ jobs:
           test -f sdk.gen.js || { echo "Missing sdk.gen.js"; exit 1; }
           test -f package.json || { echo "Missing package.json"; exit 1; }
           echo "✅ Package structure validated"
+
+      - name: Typecheck the Packed Tarball as a Consumer
+        run: bash scripts/check-package.sh
 

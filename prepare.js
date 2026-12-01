@@ -119,7 +119,9 @@ fs.mkdirSync(artifactsDestDir, { recursive: true })
 if (fs.existsSync(artifactsSourceDir)) {
   // The TypeScript compiler will have already built these files
   // Just copy the compiled .js and .d.ts files, and recurse into
-  // subdirectories (e.g. clients/graphql/ + generated/).
+  // subdirectories (e.g. clients/graphql/ + generated/). Never the `.ts`
+  // sources: TypeScript resolves `./x` to `x.ts` before `x.d.ts`, so a
+  // shipped source would be compiled under the consumer's settings.
   //
   // Import rewriting: the source tree has `clients/` and `sdk/`
   // as siblings, so imports use `../sdk/...`. In the published layout
@@ -146,11 +148,7 @@ if (fs.existsSync(artifactsSourceDir)) {
         continue
       }
 
-      if (
-        entry.name.endsWith('.js') ||
-        entry.name.endsWith('.d.ts') ||
-        (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts'))
-      ) {
+      if (entry.name.endsWith('.js') || entry.name.endsWith('.d.ts')) {
         let content = fs.readFileSync(sourcePath, 'utf8')
 
         // Every extra directory level adds one more `..` segment to the

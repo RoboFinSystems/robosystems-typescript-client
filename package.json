@@ -4,9 +4,6 @@
   "description": "TypeScript SDK for RoboSystems, the open-source knowledge graph for finance",
   "main": "index.js",
   "types": "index.d.ts",
-  "bin": {
-    "create-feature": "./bin/create-feature.sh"
-  },
   "exports": {
     ".": {
       "types": "./index.d.ts",
@@ -71,21 +68,21 @@
   },
   "files": [
     "index.js",
-    "index.ts",
     "index.d.ts",
     "client.gen.js",
-    "client.gen.ts",
     "client.gen.d.ts",
     "sdk.gen.js",
-    "sdk.gen.ts",
     "sdk.gen.d.ts",
     "types.gen.js",
-    "types.gen.ts",
     "types.gen.d.ts",
-    "client/**/*",
-    "core/**/*",
-    "artifacts/**/*",
-    "sdk/**/*",
+    "client/**/*.js",
+    "client/**/*.d.ts",
+    "core/**/*.js",
+    "core/**/*.d.ts",
+    "artifacts/**/*.js",
+    "artifacts/**/*.d.ts",
+    "sdk/**/*.js",
+    "sdk/**/*.d.ts",
     "README.md",
     "LICENSE"
   ],
@@ -132,7 +129,7 @@
   },
   "homepage": "https://robosystems.ai",
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=22.0.0"
   },
   "overrides": {
     "js-yaml": "^4.3.1"
