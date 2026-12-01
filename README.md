@@ -11,7 +11,7 @@
 npm install @robosystems/client
 ```
 
-Needs Node.js 24 or later. `react` is an optional peer dependency used only by the hooks; the package root and `/clients` load them, so without React import from `/ledger`, `/investor`, `/library`, `/query` or `/operations`.
+Needs Node.js 22 or later. `react` is an optional peer dependency used only by the hooks; the package root and `/clients` load them, so without React import from `/ledger`, `/investor`, `/library`, `/query` or `/operations`.
 
 ## Authentication
 
