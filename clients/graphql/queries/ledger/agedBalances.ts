@@ -7,7 +7,8 @@ import { gql } from 'graphql-request'
  * entity's books, `$entityId` default the group parent) or `group` (the
  * parent and the members consolidated in full, with what they owe each other
  * set apart). A missing due date reads as due on receipt and is counted in
- * `defaultedDueDateCount`; the tie-out's `differenceCents` is never plugged.
+ * `defaultedDueDateCount`; the tie-out's `differenceCents` is never plugged,
+ * and excludes `pendingCloseCents`, what the next close will post.
  */
 export const OPEN_ITEM_FIELDS = gql`
   fragment OpenItemFields on OpenItem {
@@ -67,6 +68,7 @@ export const AGED_BALANCES_FIELDS = gql`
       }
       controlBalanceCents
       openItemsCents
+      pendingCloseCents
       differenceCents
     }
   }

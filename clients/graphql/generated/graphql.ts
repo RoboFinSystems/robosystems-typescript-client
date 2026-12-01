@@ -513,6 +513,7 @@ export type AgedBalancesFieldsFragment = {
     entityId: string
     controlBalanceCents: number | null
     openItemsCents: number
+    pendingCloseCents: number
     differenceCents: number | null
     accounts: Array<{ elementId: string; code: string | null; name: string }>
   }>
@@ -593,6 +594,7 @@ export type AgedReceivablesQuery = {
       entityId: string
       controlBalanceCents: number | null
       openItemsCents: number
+      pendingCloseCents: number
       differenceCents: number | null
       accounts: Array<{ elementId: string; code: string | null; name: string }>
     }>
@@ -664,6 +666,7 @@ export type AgedPayablesQuery = {
       entityId: string
       controlBalanceCents: number | null
       openItemsCents: number
+      pendingCloseCents: number
       differenceCents: number | null
       accounts: Array<{ elementId: string; code: string | null; name: string }>
     }>
@@ -3171,6 +3174,7 @@ export const AgedBalancesFieldsFragmentDoc = {
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'controlBalanceCents' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'openItemsCents' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'pendingCloseCents' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'differenceCents' } },
               ],
             },
@@ -4687,6 +4691,7 @@ export const AgedReceivablesDocument = {
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'controlBalanceCents' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'openItemsCents' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'pendingCloseCents' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'differenceCents' } },
               ],
             },
@@ -4892,6 +4897,7 @@ export const AgedPayablesDocument = {
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'controlBalanceCents' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'openItemsCents' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'pendingCloseCents' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'differenceCents' } },
               ],
             },
