@@ -328,11 +328,18 @@ import {
   type ReportDownloadFormat,
   type ReportLifecycle,
 } from './graphql/generated/graphql'
-import { restCallOptions, withIdempotencyKey, type RestCallOptions } from './rest'
+import {
+  restCallOptions,
+  RoboSystemsApiError,
+  throwIfRestFailed,
+  withIdempotencyKey,
+  type RestCallOptions,
+} from './rest'
 
 // Re-export the structured GraphQL error type so consumers importing
 // from the `@robosystems/client/ledger` subpath can `instanceof` it.
 export { GraphQLError } from './graphql/client'
+export { RoboSystemsApiError } from './rest'
 export type { ReportLifecycle }
 
 // ── Friendly types derived from GraphQL codegen ────────────────────────
@@ -649,6 +656,9 @@ interface RawScheduleCreatedResult {
   // Populated when create_schedule (or update_schedule on a
   // template change) re-runs the rule engine. Otherwise null.
   rule_summary?: Record<string, number> | null
+  schedule_created_event_id?: string | null
+  pending_event_count?: number
+  warnings?: string[]
 }
 
 export interface InitializeLedgerResult {
@@ -738,6 +748,15 @@ export interface ScheduleCreated {
    * `error` / `skipped`. `null` when no rules were re-evaluated.
    */
   ruleSummary: Record<string, number> | null
+  /** The `schedule_created` event the write recorded, when it recorded one. */
+  scheduleCreatedEventId: string | null
+  /** Pending events the schedule now carries, one per period materialized. */
+  pendingEventCount: number
+  /**
+   * What the write went ahead with that deserves a look: another active
+   * schedule posting to the same accounts over the same months.
+   */
+  warnings: string[]
 }
 
 export type LedgerEntryType = 'standard' | 'adjusting' | 'closing' | 'reversing'
@@ -1217,6 +1236,24 @@ export interface CreateJournalEntryOptions {
    * every `adjustmentKind` but `manual`.
    */
   adjustsEntityId?: string | null
+  /**
+   * Overrides the source-based write-back default: `false` keeps the entry
+   * local, `true` publishes it to the source. Omitted: follow `source`.
+   */
+  publishToSource?: boolean
+  /**
+   * The reconciling items this entry settles. Each is acknowledged against
+   * it, so none is caught up a second time. Pass a bare event id, or the
+   * preview's `drift_detected_at` as `expectedDriftDetectedAt` to have the
+   * entry refused if the item was flagged again since.
+   */
+  resolvesReconcilingItems?: Array<string | SettledReconcilingItem>
+}
+
+/** A reconciling item a journal entry settles, pinned to its preview. */
+export interface SettledReconcilingItem {
+  eventId: string
+  expectedDriftDetectedAt?: string | null
 }
 
 /** What a consolidating entry adjusts. */
@@ -2567,6 +2604,9 @@ export class LedgerClient {
       totalPeriods: raw.total_periods,
       totalFacts: raw.total_facts,
       ruleSummary: raw.rule_summary ?? null,
+      scheduleCreatedEventId: raw.schedule_created_event_id ?? null,
+      pendingEventCount: raw.pending_event_count ?? 0,
+      warnings: raw.warnings ?? [],
     }
   }
 
@@ -3147,6 +3187,21 @@ export class LedgerClient {
         transaction_id: options.transactionId ?? null,
         ...(options.adjustmentKind ? { adjustment_kind: options.adjustmentKind } : {}),
         ...(options.adjustsEntityId ? { adjusts_entity_id: options.adjustsEntityId } : {}),
+        ...(typeof options.publishToSource === 'boolean'
+          ? { publish_to_source: options.publishToSource }
+          : {}),
+        ...(options.resolvesReconcilingItems
+          ? {
+              resolves_reconciling_items: options.resolvesReconcilingItems.map((item) =>
+                typeof item === 'string'
+                  ? item
+                  : {
+                      event_id: item.eventId,
+                      expected_drift_detected_at: item.expectedDriftDetectedAt ?? null,
+                    }
+              ),
+            }
+          : {}),
       },
     }
     const envelope = await this.callOperation('Create journal entry', (o) =>
@@ -3192,7 +3247,8 @@ export class LedgerClient {
    *
    * Routes through `create-event-block` with
    * `event_type='journal_entry_reversed'`. `source` defaults to `'manual'`
-   * — sync adapters override.
+   * — sync adapters override. Without a `postingDate` the reversal posts on
+   * today's date in the caller's local time zone.
    */
   async reverseJournalEntry(
     graphId: string,
@@ -3204,7 +3260,10 @@ export class LedgerClient {
       source?: string
     }
   ): Promise<EventBlockEnvelope> {
-    const occurredDate = options?.postingDate ?? new Date().toISOString().slice(0, 10)
+    // The server dates the reversal by `occurred_at`'s day when no posting
+    // date is given, and cannot know the caller's zone: send the caller's
+    // own calendar day, not the UTC one.
+    const occurredDate = options?.postingDate ?? localDate(new Date())
     const body: CreateEventBlockRequest = {
       event_type: 'journal_entry_reversed',
       event_category: 'adjustment',
@@ -4236,14 +4295,14 @@ export class LedgerClient {
    */
   private async callOperation<T>(
     label: string,
-    call: (options: RestCallOptions) => Promise<{ data?: T; error?: unknown }>
+    call: (options: RestCallOptions) => Promise<{ data?: T; error?: unknown; response?: Response }>
   ): Promise<T> {
     const response = await call(await restCallOptions(this.config))
-    if (response.error !== undefined) {
-      throw new Error(`${label} failed: ${JSON.stringify(response.error)}`)
-    }
+    throwIfRestFailed(label, response)
     if (response.data === undefined) {
-      throw new Error(`${label} failed: empty response`)
+      throw new RoboSystemsApiError(`${label} failed: empty response`, {
+        status: response.response?.status,
+      })
     }
     return response.data
   }
@@ -4262,6 +4321,13 @@ export class LedgerClient {
 }
 
 // ── Module-private conversion helpers ─────────────────────────────────
+
+/** `YYYY-MM-DD` of a moment on the local calendar. */
+function localDate(moment: Date): string {
+  const month = String(moment.getMonth() + 1).padStart(2, '0')
+  const day = String(moment.getDate()).padStart(2, '0')
+  return `${moment.getFullYear()}-${month}-${day}`
+}
 
 function rawObligationDetailToCamel(raw: RawObligationDetail) {
   return {

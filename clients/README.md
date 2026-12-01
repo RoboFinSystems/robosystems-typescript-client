@@ -6,18 +6,18 @@ The hand-written layer of `@robosystems/client`: facade classes and React hooks 
 
 | `@robosystems/client` import | Exports                                                                                                                                                    |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/ledger`                    | `LedgerClient`, `GraphQLError`, ledger types                                                                                                               |
-| `/investor`                  | `InvestorClient`, `GraphQLError`, investor types                                                                                                           |
+| `/ledger`                    | `LedgerClient`, `GraphQLError`, `RoboSystemsApiError`, ledger types                                                                                        |
+| `/investor`                  | `InvestorClient`, `GraphQLError`, `RoboSystemsApiError`, investor types                                                                                    |
 | `/library`                   | `LibraryClient`, `LIBRARY_GRAPH_ID`, `GraphQLError`, library types                                                                                         |
-| `/query`                     | `QueryClient`, `QueuedQueryError`, query types                                                                                                             |
-| `/operations`                | `OperationClient`, operation types                                                                                                                         |
+| `/query`                     | `QueryClient`, `QueuedQueryError`, `RoboSystemsApiError`, query types                                                                                      |
+| `/operations`                | `OperationClient`, `RoboSystemsApiError`, operation types                                                                                                  |
 | `/clients`                   | All of the above, plus `RoboSystemsClients`, `clients`, `OperatorClient`, `SSEClient`, `EventType`, the hooks, the config functions, `createRetryingFetch` |
 | `.` (the package root)       | Everything in `/clients`, plus the generated SDK, types and client                                                                                         |
 | `/client`                    | `client`, the shared instance the generated functions run on                                                                                               |
 | `/types`                     | Types generated from the OpenAPI spec                                                                                                                      |
 | `/sdk`                       | Generated operation functions                                                                                                                              |
 
-The facades, their subpaths, the hooks, the error classes (`GraphQLError`, the queued-work errors) and the auth config including `tokenProvider` are the stable tier. `/sdk` is the generated tier: it is exported for convenience and not promised, tracks the API, and can change in a minor release. The types in `/types` come from the same spec and change with the API.
+The facades, their subpaths, the hooks, the error classes (`GraphQLError`, `RoboSystemsApiError`, the queued-work errors) and the auth config including `tokenProvider` are the stable tier. `/sdk` is the generated tier: it is exported for convenience and not promised, tracks the API, and can change in a minor release. The types in `/types` come from the same spec and change with the API.
 
 `react` is an optional peer dependency, but the package root and `/clients` load the hooks, so importing either without React installed fails with `Cannot find module 'react'`. Without React, use `/ledger`, `/investor`, `/library`, `/query` or `/operations`. `RoboSystemsClients`, `OperatorClient` and `SSEClient` have no React-free subpath.
 
@@ -143,7 +143,7 @@ if (!outcome.success) console.error(outcome.error)
 ops.closeAll()
 ```
 
-`monitorOperation` resolves with `success: false` when the operation fails or is cancelled, or the stream ends first. It rejects when the stream cannot open or `timeout` elapses. `waitForOperation(id, timeoutMs?)` throws instead. Also available: `monitorMultiple(ids)`, the async iterator `monitorWithProgress(id)`, `getStatus(id)` and `cancelOperation(id)`. The last two do not report HTTP errors: `getStatus` resolves to `undefined` and `cancelOperation` resolves normally.
+`monitorOperation` resolves with `success: false` when the operation fails or is cancelled, or the stream ends first. It rejects when the stream cannot open or `timeout` elapses. `waitForOperation(id, timeoutMs?)` throws instead. Also available: `monitorMultiple(ids)`, the async iterator `monitorWithProgress(id)`, `getStatus(id)` and `cancelOperation(id)`. The last two throw `RoboSystemsApiError` when the API refuses (an unknown or expired operation is a `404`) or cannot be reached.
 
 **Stream transport.** Streams are read over `fetch`, so a JWT or an API key goes in a header as on every other call, never in the URL, and the same code runs in browsers and Node.
 
@@ -171,7 +171,7 @@ await sse.connect(operationId)
 
 ## OperatorClient
 
-Runs AI operators. `query()` lets the API pick the operator; `executeOperator()` names one, such as `analyst` or `mapping`. A queued run is followed over the stream, then by polling `/v1/operations/{id}/status` if the stream cannot open or its reconnects run out.
+Runs AI operators. `query()` lets the API pick the operator; `executeOperator()` names one, such as `analyst` or `mapping`. The `mode` option (`auto`, `sync` or `async`) is sent as `?mode=`: `sync` asks the API to answer in the response rather than queue the run. A queued run is followed over the stream, then by polling `/v1/operations/{id}/status` if the stream cannot open or its reconnects run out.
 
 ```typescript
 import { OperatorClient } from '@robosystems/client/clients'
@@ -213,24 +213,26 @@ function Entities({ graphId }: { graphId: string }) {
 }
 ```
 
-`execute` returns `null` on failure and sets `error`; it replaces any `onQueueUpdate` or `onProgress` you pass. `useStreamingQuery` is built on `streamQuery`, so batches arrive as the server sends them, and its `cancel` aborts the request in flight. Passing an id to `useOperation` starts monitoring on mount; with no id, call `monitor(id, timeout?)`.
+`execute` returns `null` on failure and sets `error`; it replaces any `onQueueUpdate` or `onProgress` you pass. `useStreamingQuery` is built on `streamQuery`, so batches arrive as the server sends them, and its `cancel` aborts the request in flight. Passing an id to `useOperation` starts monitoring on mount; with no id, call `monitor(id, timeout?)`. Once `cancel(id)` is called for an operation the hook does not monitor it again on its own: an accepted cancel leaves `status` at `idle`, and a refused one sets `status` to `error` with the `RoboSystemsApiError`.
 
 ## Errors
 
-| Thrown by                                 | Class                  | Fields                                                |
-| ----------------------------------------- | ---------------------- | ----------------------------------------------------- |
-| Facade reads                              | `GraphQLError`         | `errors`, `statusCode`                                |
-| Facade writes                             | `Error`                | `"<label> failed: <json>"` in `message`               |
-| `QueryClient` with `maxWait: 0`           | `QueuedQueryError`     | `queueInfo.operation_id`, `queueInfo.queue_position`  |
-| `OperatorClient` with `maxWait: 0`        | `QueuedOperatorError`  | `queueInfo.operation_id`                              |
-| `OperatorClient`, refused request         | `OperatorRequestError` | `status`, `detail`                                    |
-| `OperatorClient`, failed or cancelled run | `OperatorRunError`     | `status`, `writes` (what the run had already changed) |
+| Thrown by                                        | Class                  | Fields                                                |
+| ------------------------------------------------ | ---------------------- | ----------------------------------------------------- |
+| Facade reads                                     | `GraphQLError`         | `errors`, `statusCode`                                |
+| Facade writes, Cypher queries, status and cancel | `RoboSystemsApiError`  | `status`, `detail`, `cause`                           |
+| `QueryClient` with `maxWait: 0`                  | `QueuedQueryError`     | `queueInfo.operation_id`, `queueInfo.queue_position`  |
+| `OperatorClient` with `maxWait: 0`               | `QueuedOperatorError`  | `queueInfo.operation_id`                              |
+| `OperatorClient`, refused request                | `OperatorRequestError` | `status`, `detail`, `cause`                           |
+| `OperatorClient`, failed or cancelled run        | `OperatorRunError`     | `status`, `writes` (what the run had already changed) |
 
-A network failure or read timeout surfaces as the underlying `fetch` error, not as `GraphQLError`. An API rejection on `QueryClient` surfaces as a plain `Error` without the API's detail.
+`RoboSystemsApiError` covers every facade REST call. `status` is the HTTP status, or `undefined` when no response came back (a network or CORS failure, or the timeout). `detail` is the server's `detail` as sent: a string for nearly every refusal, an object for the `402` credit refusal, a list for a `422`; with no response, it is the error's message. `cause` is the parsed error body or the thrown error. The message reads `"<label> failed: <status> <detail>"`, for example `"Update entity failed: 400 No fields provided"`, or `"<label> failed: <error>"` with no response. `OperatorRequestError` extends it and keeps its `"Operator request failed (<status>): <detail>"` message.
+
+A network failure or read timeout on a facade read surfaces as the underlying `fetch` error, not as `GraphQLError`.
 
 ## Rate limits
 
-GraphQL reads replay `429` responses, up to `maxRetries` (default 5) with backoff from `retryDelay`; `0` turns this off. No other status is retried. REST calls run on the shared generated client, whose retrying `fetch` is installed by the `RoboSystemsClients` constructor. If you construct only facade classes, their REST calls are not retried unless you install it with `client.setConfig({ fetch: createRetryingFetch() })`.
+Facade calls replay `429` responses, up to `maxRetries` (default 5) with backoff from `retryDelay`; `0` turns this off. No other status is retried. GraphQL reads carry their own retrying `fetch`. REST calls run on the shared generated client: when it has a `fetch` (the retrying one the `RoboSystemsClients` constructor installs, or your own), that one is used; when it has none, each facade REST call brings a retrying `fetch` built from the facade's own `maxRetries` and `retryDelay`, so a facade constructed on its own retries too.
 
 ## Graph lifecycle writes
 

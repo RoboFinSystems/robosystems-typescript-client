@@ -235,6 +235,9 @@ export function useOperation<T = any>(operationId?: string) {
   const [error, setError] = useState<Error | null>(null)
   const [result, setResult] = useState<OperationResult<T> | null>(null)
   const clientRef = useRef<OperationClient>(null)
+  // Operations a cancel was sent for: the auto-monitor leaves them alone,
+  // whether the cancel was accepted or refused.
+  const cancelledRef = useRef(new Set<string>())
 
   useEffect(() => {
     const sdkConfig = getSDKClientConfig()
@@ -302,17 +305,20 @@ export function useOperation<T = any>(operationId?: string) {
   const cancel = useCallback(async (id: string) => {
     if (!clientRef.current) return
 
+    cancelledRef.current.add(id)
     try {
       await clientRef.current.cancelOperation(id)
       setStatus('idle')
+      setError(null)
     } catch (err) {
+      setStatus('error')
       setError(err as Error)
     }
   }, [])
 
   // Auto-monitor if operationId is provided
   useEffect(() => {
-    if (operationId && status === 'idle') {
+    if (operationId && status === 'idle' && !cancelledRef.current.has(operationId)) {
       monitor(operationId)
     }
   }, [operationId, monitor, status])

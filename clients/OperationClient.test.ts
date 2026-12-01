@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installStreamFetch, type StreamFetch } from '../test/sseStream'
-import { OperationClient } from './OperationClient'
+import { OperationClient, RoboSystemsApiError } from './OperationClient'
 import { EventType } from './SSEClient'
 
 // Helper to create proper mock Response objects
@@ -72,16 +72,17 @@ describe('OperationClient', () => {
       expect(status.progress_percent).toBe(50)
     })
 
-    it('should handle errors when getting status', async () => {
+    it('throws RoboSystemsApiError when the API refuses', async () => {
       mockFetch.mockResolvedValueOnce(
         createMockResponse({ detail: 'Operation not found' }, { ok: false, status: 404 })
       )
 
-      await operationClient.getStatus('op_nonexistent')
+      const err = await operationClient.getStatus('op_nonexistent').catch((e) => e)
 
-      // The SDK might return undefined for error responses
-      // We just need to verify the call doesn't throw
-      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(err).toBeInstanceOf(RoboSystemsApiError)
+      expect(err.status).toBe(404)
+      expect(err.detail).toBe('Operation not found')
+      expect(err.message).toBe('Get operation status failed: 404 Operation not found')
     })
   })
 
@@ -95,6 +96,18 @@ describe('OperationClient', () => {
       )
 
       await expect(operationClient.cancelOperation('op_123')).resolves.toBeUndefined()
+    })
+
+    it('throws RoboSystemsApiError when the API refuses the cancel', async () => {
+      mockFetch.mockResolvedValueOnce(
+        createMockResponse({ detail: 'Operation not found' }, { ok: false, status: 404 })
+      )
+
+      const err = await operationClient.cancelOperation('op_gone').catch((e) => e)
+
+      expect(err).toBeInstanceOf(RoboSystemsApiError)
+      expect(err.status).toBe(404)
+      expect(err.message).toBe('Cancel operation failed: 404 Operation not found')
     })
   })
 

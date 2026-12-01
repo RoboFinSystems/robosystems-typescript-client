@@ -7,8 +7,10 @@
 
 import { cancelOperation as cancelOperationSDK, getOperationStatus } from '../sdk/sdk.gen'
 import type { TokenProvider } from './graphql/client'
-import { restCallOptions } from './rest'
+import { restCallOptions, throwIfRestFailed } from './rest'
 import { EventType, SSEClient } from './SSEClient'
+
+export { RoboSystemsApiError } from './rest'
 
 export interface OperationProgress {
   message: string
@@ -203,28 +205,34 @@ export class OperationClient {
   }
 
   /**
-   * Get the current status of an operation (point-in-time check)
+   * Get the current status of an operation (point-in-time check). Throws
+   * `RoboSystemsApiError` when the API refuses (an unknown or expired
+   * operation is a 404) or cannot be reached.
    */
   async getStatus(operationId: string): Promise<any> {
     const response = await getOperationStatus({
       ...(await restCallOptions(this.config)),
       path: { operation_id: operationId },
     })
+    throwIfRestFailed('Get operation status', response)
     return response.data
   }
 
   /**
-   * Cancel a pending or running operation
+   * Cancel a pending or running operation. Throws `RoboSystemsApiError` when
+   * the API refuses or cannot be reached; the operation's stream is closed
+   * either way.
    */
   async cancelOperation(operationId: string): Promise<void> {
     // First close any active SSE connection
     this.cleanupClient(operationId)
 
     // Then cancel the operation
-    await cancelOperationSDK({
+    const response = await cancelOperationSDK({
       ...(await restCallOptions(this.config)),
       path: { operation_id: operationId },
     })
+    throwIfRestFailed('Cancel operation', response)
   }
 
   /**

@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { installStreamFetch } from '../test/sseStream'
+import * as sdk from '../sdk/sdk.gen'
+import { installStreamFetch, tick } from '../test/sseStream'
 import {
   useMultipleOperations,
   useOperation,
@@ -9,6 +10,7 @@ import {
   useStreamingQuery,
 } from './hooks'
 import { QueryClient } from './QueryClient'
+import { RoboSystemsApiError } from './rest'
 
 // Mock the SDK client
 vi.mock('../sdk/client.gen', () => ({
@@ -439,5 +441,77 @@ describe('useSDKClients', () => {
     // The hook returns an object - it may or may not have initialized by now
     expect(result.current).toBeDefined()
     expect(typeof result.current).toBe('object')
+  })
+})
+
+describe('useQuery refused queries', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('sets a RoboSystemsApiError carrying the status and server detail', async () => {
+    vi.mocked(sdk.executeCypher).mockResolvedValueOnce({
+      data: undefined,
+      error: { detail: 'Invalid API key or access denied to graph' },
+      response: { status: 403 },
+    } as any)
+    const { result } = renderHook(() => useQuery('kg_other'))
+
+    await act(async () => {
+      await result.current.execute('MATCH (n) RETURN n')
+    })
+
+    expect(result.current.error).toBeInstanceOf(RoboSystemsApiError)
+    expect((result.current.error as RoboSystemsApiError).status).toBe(403)
+    expect(result.current.error?.message).toBe(
+      'Query failed: 403 Invalid API key or access denied to graph'
+    )
+  })
+})
+
+describe('useOperation cancel', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('surfaces a refused cancel and does not re-subscribe', async () => {
+    const net = installStreamFetch(vi.fn())
+    vi.mocked(sdk.cancelOperation).mockResolvedValueOnce({
+      data: undefined,
+      error: { detail: 'Operation not found' },
+      response: { status: 404 },
+    } as any)
+    const { result } = renderHook(() => useOperation('op_1'))
+    await net.opened(1)
+
+    await act(async () => {
+      await result.current.cancel('op_1')
+    })
+    await act(() => tick(20))
+
+    expect(net.streams).toHaveLength(1)
+    expect(result.current.status).toBe('error')
+    expect(result.current.error).toBeInstanceOf(RoboSystemsApiError)
+    expect((result.current.error as RoboSystemsApiError).status).toBe(404)
+  })
+
+  it('does not re-subscribe to an operation it cancelled', async () => {
+    const net = installStreamFetch(vi.fn())
+    vi.mocked(sdk.cancelOperation).mockResolvedValueOnce({
+      data: { status: 'cancelled' },
+      error: undefined,
+      response: { status: 200 },
+    } as any)
+    const { result } = renderHook(() => useOperation('op_2'))
+    await net.opened(1)
+
+    await act(async () => {
+      await result.current.cancel('op_2')
+    })
+    await act(() => tick(20))
+
+    expect(net.streams).toHaveLength(1)
+    expect(result.current.status).toBe('idle')
+    expect(result.current.error).toBeNull()
   })
 })

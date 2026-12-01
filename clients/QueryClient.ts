@@ -9,8 +9,10 @@ import { executeCypher } from '../sdk/sdk.gen'
 import type { ExecuteCypherData } from '../sdk/types.gen'
 import type { TokenProvider } from './graphql/client'
 import { DEFAULT_GRAPHQL_TIMEOUT_MS } from './graphql/client'
-import { restCallOptions } from './rest'
+import { restCallOptions, throwIfRestFailed } from './rest'
 import { EventType, SSEClient } from './SSEClient'
+
+export { RoboSystemsApiError } from './rest'
 
 export interface QueryRequest {
   query: string
@@ -348,11 +350,8 @@ function cypherData(
 }
 
 /** Network errors and API refusals, which the generated client returns rather than throws. */
-function throwIfFailed(response: { error?: unknown }): void {
-  if ('error' in response && response.error) {
-    const error = response.error as Error
-    throw error instanceof Error ? error : new Error(String(error))
-  }
+function throwIfFailed(response: { error?: unknown; response?: Response }): void {
+  throwIfRestFailed('Query', response)
 }
 
 /**
