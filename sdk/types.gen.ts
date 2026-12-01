@@ -8792,16 +8792,6 @@ export type GraphUsageResponse = {
 };
 
 /**
- * HTTPValidationError
- */
-export type HttpValidationError = {
-    /**
-     * Detail
-     */
-    detail?: Array<ValidationError>;
-};
-
-/**
  * HealthStatus
  *
  * Health check status information.
@@ -24285,34 +24275,6 @@ export type ValidationCheckResponse = {
 };
 
 /**
- * ValidationError
- */
-export type ValidationError = {
-    /**
-     * Location
-     */
-    loc: Array<string | number>;
-    /**
-     * Message
-     */
-    msg: string;
-    /**
-     * Error Type
-     */
-    type: string;
-    /**
-     * Input
-     */
-    input?: unknown;
-    /**
-     * Context
-     */
-    ctx?: {
-        [key: string]: unknown;
-    };
-};
-
-/**
  * ValidationLite
  *
  * Outcome of guard-rail validation on a rendered statement.
@@ -24983,7 +24945,7 @@ export type RegisterUserErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25028,7 +24990,7 @@ export type LoginUserErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25213,7 +25175,7 @@ export type VerifyEmailErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25255,7 +25217,7 @@ export type GetInvitationPreviewErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25325,7 +25287,7 @@ export type CheckPasswordStrengthErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25362,7 +25324,7 @@ export type ForgotPasswordErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25410,7 +25372,7 @@ export type ValidateResetTokenErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25447,7 +25409,7 @@ export type ResetPasswordErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25484,7 +25446,7 @@ export type GenerateSsoTokenErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25521,7 +25483,7 @@ export type SsoTokenExchangeErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25558,7 +25520,7 @@ export type CompleteSsoAuthErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25599,7 +25561,7 @@ export type GetPasskeyRegistrationOptionsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25640,7 +25602,7 @@ export type VerifyPasskeyRegistrationErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25756,7 +25718,7 @@ export type DeleteUserPasskeyErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25830,7 +25792,7 @@ export type VerifyPasskeyLoginErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25871,7 +25833,7 @@ export type GetMfaOptionsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25912,7 +25874,7 @@ export type VerifyMfaErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -25986,7 +25948,7 @@ export type RegenerateMfaRecoveryCodesErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26156,7 +26118,7 @@ export type UpdateUserErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26201,7 +26163,7 @@ export type UpdateUserPasswordErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26250,7 +26212,7 @@ export type SetSelectedGraphErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26336,7 +26298,7 @@ export type CreateUserApiKeyErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26390,7 +26352,7 @@ export type RevokeUserApiKeyErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26444,7 +26406,7 @@ export type UpdateUserApiKeyErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26539,7 +26501,7 @@ export type RevokeUserOAuthGrantErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26634,7 +26596,7 @@ export type GetOrgErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26688,7 +26650,7 @@ export type UpdateOrgErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26742,7 +26704,7 @@ export type ListOrgGraphsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26800,7 +26762,7 @@ export type ListOrgMembersErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26858,7 +26820,7 @@ export type RemoveOrgMemberErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26916,7 +26878,7 @@ export type UpdateOrgMemberRoleErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -26970,7 +26932,7 @@ export type ListOrgInvitationsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27028,7 +26990,7 @@ export type CreateOrgInvitationErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27090,7 +27052,7 @@ export type RevokeOrgInvitationErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27148,7 +27110,7 @@ export type ResendOrgInvitationErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27206,7 +27168,7 @@ export type GetOrgLimitsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27265,7 +27227,7 @@ export type GetOrgUsageErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27319,7 +27281,7 @@ export type GetConnectionOptionsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27386,7 +27348,7 @@ export type ListConnectionsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27446,7 +27408,7 @@ export type CreateConnectionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27500,7 +27462,7 @@ export type InitOAuthErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27560,7 +27522,7 @@ export type OauthCallbackErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27627,7 +27589,7 @@ export type DeleteConnectionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27687,7 +27649,7 @@ export type GetConnectionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27821,7 +27783,7 @@ export type ReportConnectionSyncErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27881,7 +27843,7 @@ export type SetConnectionWritePolicyErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -27942,7 +27904,7 @@ export type ListOperatorsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28007,7 +27969,7 @@ export type AutoSelectOperatorErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28071,7 +28033,7 @@ export type GetOperatorMetadataErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28140,7 +28102,7 @@ export type ExecuteSpecificOperatorErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28211,7 +28173,7 @@ export type ListBackupsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28270,7 +28232,7 @@ export type GetBackupDownloadUrlErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Failed to generate download URL
      */
@@ -28320,7 +28282,7 @@ export type GetBackupStatsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28374,7 +28336,7 @@ export type GetGraphMetricsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28459,7 +28421,7 @@ export type GetGraphUsageErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28536,7 +28498,7 @@ export type ExecuteCypherErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28603,7 +28565,7 @@ export type ExecuteSqlErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28657,7 +28619,7 @@ export type GetGraphSchemaErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28728,7 +28690,7 @@ export type ExportGraphSchemaErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28784,7 +28746,7 @@ export type GetCreditSummaryErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28877,7 +28839,7 @@ export type ListCreditTransactionsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28931,7 +28893,7 @@ export type GetDatabaseHealthErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -28985,7 +28947,7 @@ export type GetDatabaseInfoErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29039,7 +29001,7 @@ export type GetGraphLimitsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29095,7 +29057,7 @@ export type ListGraphMembersErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29151,7 +29113,7 @@ export type AddGraphMemberErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29211,7 +29173,7 @@ export type RemoveGraphMemberErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29271,7 +29233,7 @@ export type UpdateGraphMemberRoleErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29376,7 +29338,7 @@ export type ListGraphMutationsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29451,7 +29413,7 @@ export type ListOperatorThreadsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29556,7 +29518,7 @@ export type ListOperatorRunsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29618,7 +29580,7 @@ export type GetOperatorRunErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29672,7 +29634,7 @@ export type ListSubgraphsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29732,7 +29694,7 @@ export type GetSubgraphInfoErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29788,7 +29750,7 @@ export type GetGraphSubscriptionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29844,7 +29806,7 @@ export type ChangeSubscriptionPlanErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29908,7 +29870,7 @@ export type CreateRepositorySubscriptionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -29964,7 +29926,7 @@ export type EndRepositorySubscriptionTrialErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -30020,7 +29982,7 @@ export type CancelRepositorySubscriptionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -30074,7 +30036,7 @@ export type ListTablesErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -30128,7 +30090,7 @@ export type SearchDocumentsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -30190,7 +30152,7 @@ export type GetDocumentSectionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -30253,7 +30215,7 @@ export type ListDocumentsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -30311,7 +30273,7 @@ export type GetDocumentErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -30369,7 +30331,7 @@ export type GetDocumentFileErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -30444,7 +30406,7 @@ export type ListMemoriesErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -30502,7 +30464,7 @@ export type GetMemoryErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -30556,7 +30518,7 @@ export type RecallMemoryErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -31715,7 +31677,7 @@ export type ListFilesErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -31775,7 +31737,7 @@ export type GetFileErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -31970,7 +31932,7 @@ export type GetAvailableGraphTiersErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32175,7 +32137,7 @@ export type StreamOperationEventsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32229,7 +32191,7 @@ export type GetOperationStatusErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32293,7 +32255,7 @@ export type CancelOperationErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32357,7 +32319,7 @@ export type ResumeOperationErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32415,7 +32377,7 @@ export type GetOrgBillingCustomerErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32469,7 +32431,7 @@ export type CreatePortalSessionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32523,7 +32485,7 @@ export type ListOrgSubscriptionsErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32583,7 +32545,7 @@ export type GetOrgSubscriptionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32641,7 +32603,7 @@ export type CancelOrgSubscriptionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32699,7 +32661,7 @@ export type ResumeOrgSubscriptionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32760,7 +32722,7 @@ export type ListOrgInvoicesErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32814,7 +32776,7 @@ export type GetOrgUpcomingInvoiceErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32865,7 +32827,7 @@ export type CreateCheckoutSessionErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32919,7 +32881,7 @@ export type GetCheckoutStatusErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -32969,7 +32931,7 @@ export type HandleHttpGetExtensionsGraphIdGraphqlGetErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
@@ -33024,7 +32986,7 @@ export type HandleHttpPostExtensionsGraphIdGraphqlPostErrors = {
     /**
      * Validation Error
      */
-    422: HttpValidationError;
+    422: ErrorResponse;
     /**
      * Rate limit exceeded
      */
