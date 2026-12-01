@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GraphQLError, LedgerClient } from './LedgerClient'
+import { GraphQLError, LedgerClient, RoboSystemsApiError } from './LedgerClient'
 
 // ── Mock helpers ──────────────────────────────────────────────────────
 //
@@ -4591,5 +4591,139 @@ describe('LedgerClient.createEventBlock', () => {
       expect(link?.format).toBe('workbook')
       expect(link?.contentType).toBe(xlsx)
     })
+  })
+})
+
+describe('LedgerClient write fidelity', () => {
+  let client: LedgerClient
+  let mockFetch: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    client = new LedgerClient({ baseUrl: 'http://localhost:8000', token: 'rfs_test_api_key' })
+    mockFetch = vi.fn()
+    globalThis.fetch = mockFetch as unknown as typeof fetch
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('throws RoboSystemsApiError with the status and server detail on a refused write', async () => {
+    mockFetch.mockResolvedValueOnce(restErrorResponse('No fields provided', 400))
+    const err = await client.updateEntity('graph_1', {}).catch((e) => e)
+    expect(err).toBeInstanceOf(RoboSystemsApiError)
+    expect(err.status).toBe(400)
+    expect(err.detail).toBe('No fields provided')
+    expect(err.message).toBe('Update entity failed: 400 No fields provided')
+  })
+
+  it('reports a network failure by its message, not as {}', async () => {
+    const network = new TypeError('fetch failed')
+    mockFetch.mockRejectedValueOnce(network)
+    const err = await client.updateEntity('graph_1', { name: 'A' }).catch((e) => e)
+    expect(err).toBeInstanceOf(RoboSystemsApiError)
+    expect(err.message).toBe('Update entity failed: fetch failed')
+    expect(err.status).toBeUndefined()
+    expect(err.detail).toBe('fetch failed')
+    expect(err.cause).toBe(network)
+  })
+
+  it('maps the overlap warnings and pending events of a rebuilt schedule', async () => {
+    mockFetch.mockResolvedValueOnce(
+      envelopeResponse('rebuild-schedule', {
+        structure_id: 'str_1',
+        name: 'Rent',
+        taxonomy_id: 'tax_1',
+        total_periods: 12,
+        total_facts: 12,
+        rule_summary: null,
+        schedule_created_event_id: 'evt_created',
+        pending_event_count: 12,
+        warnings: ['Another active schedule posts to the same accounts in 2026-03'],
+      })
+    )
+    const result = await client.rebuildSchedule('graph_1', 'str_1')
+    expect(result.scheduleCreatedEventId).toBe('evt_created')
+    expect(result.pendingEventCount).toBe(12)
+    expect(result.warnings).toEqual([
+      'Another active schedule posts to the same accounts in 2026-03',
+    ])
+  })
+
+  it("dates a reversal with no postingDate by the caller's local day", async () => {
+    const zone = process.env.TZ
+    process.env.TZ = 'America/Los_Angeles'
+    try {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      // 19:00 on Nov 30 in Los Angeles, already Dec 1 in UTC.
+      vi.setSystemTime(new Date('2026-12-01T03:00:00Z'))
+      mockFetch.mockResolvedValueOnce(envelopeResponse('create-event-block', { id: 'evt_1' }))
+      await client.reverseJournalEntry('graph_1', 'je_1')
+      const body = JSON.parse(await (mockFetch.mock.calls[0][0] as Request).text())
+      expect(body.occurred_at).toBe('2026-11-30T00:00:00Z')
+    } finally {
+      process.env.TZ = zone
+    }
+  })
+
+  it('sends a reclassification through createMappingAssociation', async () => {
+    mockFetch.mockResolvedValueOnce(envelopeResponse('create-mapping-association', { id: 'a2' }))
+    await client.createMappingAssociation('graph_1', {
+      mapping_id: 'map_1',
+      from_element_id: 'elem_coa',
+      to_element_id: 'elem_gaap',
+      replaces_association_id: 'a1',
+      reason: 'Belongs in cost of revenue',
+    })
+    const body = JSON.parse(await (mockFetch.mock.calls[0][0] as Request).text())
+    expect(body.replaces_association_id).toBe('a1')
+    expect(body.reason).toBe('Belongs in cost of revenue')
+  })
+
+  it('sends publishToSource and the reconciling items a journal entry settles', async () => {
+    mockFetch.mockResolvedValueOnce(envelopeResponse('create-event-block', { id: 'evt_1' }))
+    await client.createJournalEntry('graph_1', {
+      postingDate: '2026-11-30',
+      memo: 'Align to the bank',
+      lineItems: [
+        { elementId: 'elem_cash', debitAmount: 500, creditAmount: 0 },
+        { elementId: 'elem_fees', debitAmount: 0, creditAmount: 500 },
+      ],
+      publishToSource: false,
+      resolvesReconcilingItems: [
+        'evt_ri_1',
+        { eventId: 'evt_ri_2', expectedDriftDetectedAt: '2026-11-29T10:00:00Z' },
+        { eventId: 'evt_ri_3' },
+      ],
+    })
+    const body = JSON.parse(await (mockFetch.mock.calls[0][0] as Request).text())
+    expect(body.metadata.publish_to_source).toBe(false)
+    expect(body.metadata.resolves_reconciling_items).toEqual([
+      'evt_ri_1',
+      { event_id: 'evt_ri_2', expected_drift_detected_at: '2026-11-29T10:00:00Z' },
+      { event_id: 'evt_ri_3', expected_drift_detected_at: null },
+    ])
+  })
+
+  it('leaves both out of the metadata when not set', async () => {
+    mockFetch.mockResolvedValueOnce(envelopeResponse('create-event-block', { id: 'evt_1' }))
+    await client.createJournalEntry('graph_1', {
+      postingDate: '2026-11-30',
+      memo: 'Accrual',
+      lineItems: [
+        { elementId: 'elem_a', debitAmount: 100, creditAmount: 0 },
+        { elementId: 'elem_b', debitAmount: 0, creditAmount: 100 },
+      ],
+    })
+    const body = JSON.parse(await (mockFetch.mock.calls[0][0] as Request).text())
+    expect(body.metadata).not.toHaveProperty('publish_to_source')
+    expect(body.metadata).not.toHaveProperty('resolves_reconciling_items')
+  })
+
+  it('links a taxonomy to a named entity', async () => {
+    mockFetch.mockResolvedValueOnce(envelopeResponse('link-entity-taxonomy', { id: 'et_1' }))
+    await client.linkEntityTaxonomy('graph_1', { taxonomy_id: 'tax_1', entity_id: 'ent_sub' })
+    const body = JSON.parse(await (mockFetch.mock.calls[0][0] as Request).text())
+    expect(body.entity_id).toBe('ent_sub')
   })
 })

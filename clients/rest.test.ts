@@ -278,3 +278,54 @@ describe('every facade REST call has a deadline', () => {
     expect(signal?.reason).toEqual(new Error('caller stopped'))
   })
 })
+
+describe('429 replay on facade writes', () => {
+  let mockFetch: ReturnType<typeof vi.fn>
+
+  function rateLimited() {
+    return new Response(JSON.stringify({ detail: 'Rate limit exceeded' }), {
+      status: 429,
+      headers: { 'content-type': 'application/json', 'retry-after': '0' },
+    })
+  }
+
+  beforeEach(() => {
+    mockFetch = vi.fn()
+    globalThis.fetch = mockFetch as unknown as typeof fetch
+  })
+
+  afterEach(() => {
+    client.setConfig({ fetch: undefined })
+  })
+
+  it('replays a 429 on a standalone facade', async () => {
+    mockFetch
+      .mockResolvedValueOnce(rateLimited())
+      .mockResolvedValueOnce(envelope({ id: 'ent_1', name: 'ACME' }))
+    const ledger = new LedgerClient({ baseUrl: 'https://api.example', token: 'rfs_key' })
+
+    const entity = await ledger.updateEntity('kg_1', { name: 'ACME' })
+
+    expect(entity.name).toBe('ACME')
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it("honours a standalone facade's maxRetries: 0", async () => {
+    mockFetch.mockResolvedValueOnce(rateLimited())
+    const ledger = new LedgerClient({ baseUrl: 'https://api.example', maxRetries: 0 })
+
+    await expect(ledger.updateEntity('kg_1', { name: 'ACME' })).rejects.toThrow(
+      'Update entity failed: 429 Rate limit exceeded'
+    )
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('replays once, not twice over, under RoboSystemsClients', async () => {
+    mockFetch.mockImplementation(async () => rateLimited())
+    const clients = new RoboSystemsClients({ baseUrl: 'https://api.example', maxRetries: 1 })
+
+    await expect(clients.ledger.updateEntity('kg_1', { name: 'ACME' })).rejects.toThrow(/429/)
+    // One send plus the one replay `maxRetries: 1` allows.
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+})

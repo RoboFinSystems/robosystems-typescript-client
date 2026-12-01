@@ -26,6 +26,10 @@ export type { TokenProvider } from './graphql/client'
 // applies to the facades' GraphQL reads and REST calls alike.
 export { DEFAULT_GRAPHQL_TIMEOUT_MS, GraphQLError } from './graphql/client'
 
+// Thrown by every facade REST call that fails: writes, Cypher queries,
+// operation status and cancel. `OperatorRequestError` extends it.
+export { RoboSystemsApiError } from './rest'
+
 // A `fetch` that replays rate-limited (429) requests. The facade
 // clients install it themselves; export it so callers reaching for the
 // raw generated SDK can opt in with

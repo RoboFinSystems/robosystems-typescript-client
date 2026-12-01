@@ -6,6 +6,7 @@ import {
   OperatorRunError,
   QueuedOperatorError,
 } from './OperatorClient'
+import { RoboSystemsApiError } from './rest'
 
 // Helper to create proper mock Response objects
 /** The JSON body of the one request the generated client sent: a `Request`, not `(url, init)`. */
@@ -792,5 +793,40 @@ describe('OperatorClient refused requests', () => {
     await expect(client.executeQuery('graph_1', { message: '' })).rejects.toThrow(
       'Operator request failed (422): Field required'
     )
+  })
+})
+
+describe('OperatorClient response mode', () => {
+  let mockFetch: any
+  const client = new OperatorClient({ baseUrl: 'http://localhost:8000', token: 'jwt' })
+  const answer = { content: 'Burn is $42k a month', operator_used: 'analyst' }
+
+  beforeEach(() => {
+    mockFetch = vi.fn()
+    globalThis.fetch = mockFetch
+  })
+
+  it('sends mode as the ?mode= query parameter', async () => {
+    mockFetch.mockResolvedValueOnce(createMockResponse(answer))
+    await client.executeQuery('graph_1', { message: 'burn rate?' }, { mode: 'sync' })
+    const req = mockFetch.mock.calls[0][0] as Request
+    expect(new URL(req.url).searchParams.get('mode')).toBe('sync')
+  })
+
+  it('sends mode on a specific operator too', async () => {
+    mockFetch.mockResolvedValueOnce(createMockResponse(answer))
+    await client.executeOperator('graph_1', 'analyst', { message: 'burn?' }, { mode: 'async' })
+    const req = mockFetch.mock.calls[0][0] as Request
+    expect(new URL(req.url).searchParams.get('mode')).toBe('async')
+  })
+
+  it('reports a refused request as a RoboSystemsApiError too', async () => {
+    mockFetch.mockResolvedValueOnce(
+      createMockResponse({ detail: 'Graph not found' }, { ok: false, status: 404 })
+    )
+    const err = await client.executeQuery('graph_x', { message: 'hi' }).catch((e) => e)
+    expect(err).toBeInstanceOf(OperatorRequestError)
+    expect(err).toBeInstanceOf(RoboSystemsApiError)
+    expect(err.status).toBe(404)
   })
 })

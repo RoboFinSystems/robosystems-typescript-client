@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { InvestorClient } from './InvestorClient'
+import { InvestorClient, RoboSystemsApiError } from './InvestorClient'
 
 function createMockResponse(data: unknown, options: { ok?: boolean; status?: number } = {}) {
   return {
@@ -476,5 +476,36 @@ describe('InvestorClient writes', () => {
       mockFetch.mockResolvedValueOnce(envelopeResponse(op, null))
       await expect(call()).rejects.toThrow(`${label}: operation envelope had no result`)
     })
+  })
+})
+
+describe('InvestorClient write failures', () => {
+  let mockFetch: ReturnType<typeof vi.fn>
+  const c = new InvestorClient({ baseUrl: 'http://localhost:8000', token: 'rfs_key' })
+
+  beforeEach(() => {
+    mockFetch = vi.fn()
+    globalThis.fetch = mockFetch as unknown as typeof fetch
+  })
+
+  it('throws RoboSystemsApiError with the status and server detail on a refusal', async () => {
+    mockFetch.mockResolvedValueOnce(
+      createMockResponse({ detail: 'Security not found' }, { ok: false, status: 404 })
+    )
+    const err = await c.updateSecurity('graph_1', 'sec_x', { name: 'X' }).catch((e) => e)
+    expect(err).toBeInstanceOf(RoboSystemsApiError)
+    expect(err.status).toBe(404)
+    expect(err.detail).toBe('Security not found')
+    expect(err.message).toBe('Update security failed: 404 Security not found')
+  })
+
+  it('reports a network failure by its message, with no status', async () => {
+    const network = new TypeError('fetch failed')
+    mockFetch.mockRejectedValueOnce(network)
+    const err = await c.updateSecurity('graph_1', 'sec_1', { name: 'X' }).catch((e) => e)
+    expect(err).toBeInstanceOf(RoboSystemsApiError)
+    expect(err.message).toBe('Update security failed: fetch failed')
+    expect(err.status).toBeUndefined()
+    expect(err.cause).toBe(network)
   })
 })

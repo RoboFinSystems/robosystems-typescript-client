@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { installStreamFetch, type StreamFetch } from '../test/sseStream'
-import { QueryClient, QueuedQueryError } from './QueryClient'
+import { QueryClient, QueuedQueryError, RoboSystemsApiError } from './QueryClient'
 
 // Helper to create proper mock Response objects
 function createMockResponse(data: any, options: { ok?: boolean; status?: number } = {}) {
@@ -685,5 +685,45 @@ describe('QueryClient NDJSON stream', () => {
     const second = rows.next()
 
     expect(await settlesWithin(second, 1000)).toMatchObject({ error: expect.any(Error) })
+  })
+})
+
+describe('QueryClient refused queries', () => {
+  let mockFetch: any
+  const client = new QueryClient({
+    baseUrl: 'http://localhost:8000',
+    headers: { 'X-API-Key': 'test-key' },
+  })
+
+  beforeEach(() => {
+    mockFetch = vi.fn()
+    globalThis.fetch = mockFetch
+  })
+
+  it('throws RoboSystemsApiError with the status and server detail', async () => {
+    mockFetch.mockResolvedValueOnce(
+      createMockResponse(
+        { detail: 'Invalid API key or access denied to graph' },
+        { ok: false, status: 403 }
+      )
+    )
+    const err = await client.query('kg_other', 'MATCH (n) RETURN n').catch((e) => e)
+    expect(err).toBeInstanceOf(RoboSystemsApiError)
+    expect(err.status).toBe(403)
+    expect(err.detail).toBe('Invalid API key or access denied to graph')
+    expect(err.message).toBe('Query failed: 403 Invalid API key or access denied to graph')
+  })
+
+  it('throws the same error from streamQuery', async () => {
+    mockFetch.mockResolvedValueOnce(
+      createMockResponse({ detail: 'Not Found' }, { ok: false, status: 404 })
+    )
+    const err = await client
+      .streamQuery('kg_missing', 'MATCH (n) RETURN n')
+      .next()
+      .catch((e) => e)
+    expect(err).toBeInstanceOf(RoboSystemsApiError)
+    expect(err.status).toBe(404)
+    expect(err.message).toBe('Query failed: 404 Not Found')
   })
 })

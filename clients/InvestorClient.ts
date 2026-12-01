@@ -65,11 +65,17 @@ import {
   type ListInvestorPositionsQuery,
   type ListInvestorSecuritiesQuery,
 } from './graphql/generated/graphql'
-import { restCallOptions, type RestCallOptions } from './rest'
+import {
+  restCallOptions,
+  RoboSystemsApiError,
+  throwIfRestFailed,
+  type RestCallOptions,
+} from './rest'
 
 // Re-export the structured GraphQL error type so consumers importing
 // from the `@robosystems/client/investor` subpath can `instanceof` it.
 export { GraphQLError } from './graphql/client'
+export { RoboSystemsApiError } from './rest'
 
 // ── Friendly types derived from GraphQL codegen ────────────────────────
 
@@ -432,14 +438,14 @@ export class InvestorClient {
   // continue to land as `OperationEnvelope` automatically.
   private async callOperation<T>(
     label: string,
-    call: (options: RestCallOptions) => Promise<{ data?: T; error?: unknown }>
+    call: (options: RestCallOptions) => Promise<{ data?: T; error?: unknown; response?: Response }>
   ): Promise<T> {
     const response = await call(await restCallOptions(this.config))
-    if (response.error !== undefined) {
-      throw new Error(`${label} failed: ${JSON.stringify(response.error)}`)
-    }
+    throwIfRestFailed(label, response)
     if (response.data === undefined) {
-      throw new Error(`${label} failed: empty response`)
+      throw new RoboSystemsApiError(`${label} failed: empty response`, {
+        status: response.response?.status,
+      })
     }
     return response.data
   }

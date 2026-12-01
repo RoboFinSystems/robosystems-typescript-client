@@ -8,7 +8,7 @@
 import { autoSelectOperator, executeSpecificOperator, getOperationStatus } from '../sdk/sdk.gen'
 import type { AutoSelectOperatorData, ExecuteSpecificOperatorData } from '../sdk/types.gen'
 import type { TokenProvider } from './graphql/client'
-import { restCallOptions } from './rest'
+import { describeEnvelopeError, restCallOptions, restFailure, RoboSystemsApiError } from './rest'
 import { EventType, SSEClient } from './SSEClient'
 
 export interface OperatorQueryRequest {
@@ -102,35 +102,6 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 const describeError = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 /**
- * Text for the `error` slot of a generated-client envelope: a thrown `Error`
- * (network failure — the client returns those rather than throwing), an API
- * body with `detail`, or whatever else came back.
- */
-const describeEnvelopeError = (err: unknown): string => {
-  if (err instanceof Error) return err.message
-  if (err && typeof err === 'object' && 'detail' in err) return describeDetail((err as any).detail)
-  if (err === undefined || err === null) return 'empty response'
-  return typeof err === 'string' ? err : JSON.stringify(err)
-}
-
-/**
- * A FastAPI `detail`: a string, an object such as the 402 credit refusal
- * (`{code, message, ...}`), or a 422's list of validation errors.
- */
-const describeDetail = (detail: unknown): string => {
-  if (typeof detail === 'string') return detail
-  if (Array.isArray(detail)) {
-    return detail
-      .map((d) => (d && typeof d === 'object' && 'msg' in d ? d.msg : String(d)))
-      .join('; ')
-  }
-  if (detail && typeof detail === 'object' && 'message' in detail) {
-    return String((detail as any).message)
-  }
-  return JSON.stringify(detail)
-}
-
-/**
  * Shape an operator payload — the sync 200 body, the `operation_completed`
  * event, or the `/status` `result` — into the public result type. All three
  * carry the same fields, so one mapper keeps them consistent.
@@ -159,30 +130,38 @@ function toOperatorResult(data: Record<string, any>, operationId?: string): Oper
 /**
  * An operator request the API refused — 402 (credits), 403, 404, 422, 500 —
  * or one that never reached it (`status` undefined). `detail` is the
- * server's `detail` field, or the network error.
+ * server's `detail` field, or the network error's message.
  */
-export class OperatorRequestError extends Error {
+export class OperatorRequestError extends RoboSystemsApiError {
   constructor(
     message: string,
-    public status: number | undefined,
-    public detail: unknown
+    status: number | undefined,
+    detail: unknown,
+    options: { cause?: unknown } = {}
   ) {
-    super(message)
+    super(message, { status, detail, cause: options.cause })
     this.name = 'OperatorRequestError'
   }
 }
 
 function throwIfRequestFailed(response: { error?: unknown; response?: Response }): void {
-  if (response.error === undefined) return
-  const status = response.response?.status
-  const error = response.error as any
-  const detail = error instanceof Error ? error : (error?.detail ?? error)
-  throw new OperatorRequestError(
-    `Operator request failed${status ? ` (${status})` : ''}: ${describeEnvelopeError(response.error)}`,
-    status,
-    detail
-  )
+  const failure = restFailure(response)
+  if (failure) {
+    const status = failure.status ? ` (${failure.status})` : ''
+    throw new OperatorRequestError(
+      `Operator request failed${status}: ${failure.text}`,
+      failure.status,
+      failure.detail,
+      { cause: failure.cause }
+    )
+  }
 }
+
+/** The `?mode=` the operator endpoints accept. */
+const RESPONSE_MODES = new Set(['auto', 'sync', 'async'])
+
+const responseMode = (mode: OperatorOptions['mode']) =>
+  mode && RESPONSE_MODES.has(mode) ? { query: { mode } } : {}
 
 /** Internal: a `/status` verdict that must not be retried. */
 class PollAbort extends Error {}
@@ -218,6 +197,7 @@ export class OperatorClient {
         force_extended_analysis: request.forceExtendedAnalysis,
         thread_id: request.threadId,
       },
+      ...responseMode(options.mode),
     }
 
     const response = await autoSelectOperator({
@@ -249,6 +229,7 @@ export class OperatorClient {
         force_extended_analysis: request.forceExtendedAnalysis,
         thread_id: request.threadId,
       },
+      ...responseMode(options.mode),
     }
 
     const response = await executeSpecificOperator({
