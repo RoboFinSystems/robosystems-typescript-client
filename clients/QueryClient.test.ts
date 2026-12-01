@@ -284,7 +284,8 @@ describe('QueryClient', () => {
         start(controller) {
           controller.enqueue(
             new TextEncoder().encode(
-              '{"columns":["name"],"rows":[["Alice"],["Bob"]]}\n{"rows":[["Charlie"]]}\n'
+              '{"columns":["name"],"rows":[["Alice"],["Bob"]]}\n{"rows":[["Charlie"]]}\n' +
+                '{"complete":true}\n'
             )
           )
           controller.close()
@@ -311,7 +312,8 @@ describe('QueryClient', () => {
         start(controller) {
           controller.enqueue(
             new TextEncoder().encode(
-              '{"columns":["id"],"data":[{"id":1},{"id":2}],"execution_time_ms":50}\n'
+              '{"columns":["id"],"data":[{"id":1},{"id":2}],"execution_time_ms":50}\n' +
+                '{"complete":true}\n'
             )
           )
           controller.close()
@@ -355,7 +357,8 @@ describe('QueryClient', () => {
             new TextEncoder().encode(
               '{"columns":["x"],"rows":[[1]],"execution_time_ms":10}\n' +
                 '{"rows":[[2]],"execution_time_ms":50}\n' +
-                '{"rows":[[3]],"execution_time_ms":25}\n'
+                '{"rows":[[3]],"execution_time_ms":25}\n' +
+                '{"complete":true}\n'
             )
           )
           controller.close()
@@ -518,5 +521,169 @@ describe('QueryClient queued query stream', () => {
     stream.send('error', { error: 'Too many concurrent SSE connections (limit: 3)' })
 
     await expect(pending).rejects.toThrow('Too many concurrent SSE connections (limit: 3)')
+  })
+})
+
+describe('QueryClient NDJSON stream', () => {
+  const encoder = new TextEncoder()
+  let body: ReadableStreamDefaultController<Uint8Array>
+  let sent: Request | undefined
+
+  const line = (chunk: unknown) => body.enqueue(encoder.encode(JSON.stringify(chunk) + '\n'))
+  const complete = { complete: true, total_rows: 3, execution_time_ms: 12 }
+
+  async function settlesWithin<T>(promise: Promise<T>, ms: number) {
+    const outcome = promise.then(
+      (value) => ({ value }),
+      (error: Error) => ({ error })
+    )
+    const pending = new Promise<'pending'>((resolve) => setTimeout(() => resolve('pending'), ms))
+    return Promise.race([outcome, pending])
+  }
+
+  beforeEach(() => {
+    sent = undefined
+    globalThis.fetch = vi.fn(async (input: Request) => {
+      sent = input
+      const stream = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          body = controller
+        },
+      })
+      input.signal?.addEventListener('abort', () => {
+        try {
+          body.error(input.signal.reason)
+        } catch {
+          // Already finished.
+        }
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'application/x-ndjson' },
+      })
+    }) as unknown as typeof fetch
+  })
+
+  it('yields the first rows before the response has finished', async () => {
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
+    const rows = client.streamQuery('graph_1', 'MATCH (n) RETURN n', undefined, 10)
+
+    const first = rows.next()
+    await vi.waitFor(() => expect(sent).toBeDefined())
+    line({ chunk_index: 0, columns: ['n'], rows: [['a'], ['b']] })
+
+    expect(await settlesWithin(first, 500)).toEqual({ value: { value: ['a'], done: false } })
+    client.close()
+  })
+
+  it('stops a stream in flight on close()', async () => {
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
+    const rows = client.streamQuery('graph_1', 'MATCH (n) RETURN n')
+
+    const first = rows.next()
+    await vi.waitFor(() => expect(sent).toBeDefined())
+    client.close()
+
+    const outcome = await settlesWithin(first, 500)
+    expect(outcome).toMatchObject({ error: expect.any(Error) })
+    expect(sent!.signal.aborted).toBe(true)
+  })
+
+  it('yields every row and ends on the final chunk', async () => {
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
+    const collected: unknown[] = []
+
+    const done = (async () => {
+      for await (const row of client.streamQuery('graph_1', 'MATCH (n) RETURN n')) {
+        collected.push(row)
+      }
+    })()
+    await vi.waitFor(() => expect(sent).toBeDefined())
+    line({ chunk_index: 0, columns: ['n'], rows: [['a'], ['b']] })
+    line({ chunk_index: 1, rows: [['c']] })
+    line(complete)
+    body.close()
+
+    await done
+    expect(collected).toEqual([['a'], ['b'], ['c']])
+  })
+
+  it("throws on the server's in-band error after rows have gone out", async () => {
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
+    const collected: unknown[] = []
+
+    const done = (async () => {
+      for await (const row of client.streamQuery('graph_1', 'MATCH (n) RETURN n')) {
+        collected.push(row)
+      }
+    })()
+    await vi.waitFor(() => expect(sent).toBeDefined())
+    line({ chunk_index: 0, columns: ['n'], rows: [['a']] })
+    line({ error: 'Query execution timeout', error_type: 'TimeoutError' })
+    body.close()
+
+    await expect(done).rejects.toThrow('Query execution timeout')
+    expect(collected).toEqual([['a']])
+  })
+
+  it('throws when the stream ends without the final chunk', async () => {
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
+
+    const done = (async () => {
+      const rows = client.streamQuery('graph_1', 'MATCH (n) RETURN n')
+      while (!(await rows.next()).done) {
+        // drain
+      }
+    })()
+    await vi.waitFor(() => expect(sent).toBeDefined())
+    line({ chunk_index: 0, columns: ['n'], rows: [['a']] })
+    body.close()
+
+    await expect(done).rejects.toThrow('ended before the query completed')
+  })
+
+  it('rejects a stream-mode executeQuery that ends without the final chunk', async () => {
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
+
+    const result = client.executeQuery(
+      'graph_1',
+      { query: 'MATCH (n) RETURN n' },
+      { mode: 'stream' }
+    )
+    await vi.waitFor(() => expect(sent).toBeDefined())
+    line({ chunk_index: 0, columns: ['n'], rows: [['a']] })
+    body.close()
+
+    await expect(result).rejects.toThrow('ended before the query completed')
+  })
+
+  it('does not count a slow reader against the timeout', async () => {
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000', timeout: 100 })
+    const rows = client.streamQuery('graph_1', 'MATCH (n) RETURN n')
+
+    const first = rows.next()
+    await vi.waitFor(() => expect(sent).toBeDefined(), { interval: 5 })
+    line({ chunk_index: 0, columns: ['n'], rows: [['a']] })
+    line({ chunk_index: 1, rows: [['b']] })
+    line(complete)
+    body.close()
+    await first
+    await new Promise((resolve) => setTimeout(resolve, 250))
+
+    expect(await rows.next()).toEqual({ value: ['b'], done: false })
+    expect(await rows.next()).toEqual({ value: undefined, done: true })
+  })
+
+  it('ends a stream that stalls for longer than the timeout', async () => {
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000', timeout: 150 })
+    const rows = client.streamQuery('graph_1', 'MATCH (n) RETURN n')
+
+    const first = rows.next()
+    await vi.waitFor(() => expect(sent).toBeDefined(), { interval: 5 })
+    line({ chunk_index: 0, columns: ['n'], rows: [['a']] })
+    await first
+    const second = rows.next()
+
+    expect(await settlesWithin(second, 1000)).toMatchObject({ error: expect.any(Error) })
   })
 })

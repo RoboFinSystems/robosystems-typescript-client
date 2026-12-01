@@ -35,7 +35,14 @@ export interface SSEConfig {
   tokenProvider?: TokenProvider
   maxRetries?: number
   retryDelay?: number
+  /** How often the server sends a keepalive, in milliseconds (default 30s). */
   heartbeatInterval?: number
+  /**
+   * Milliseconds without any bytes, keepalives and comments included, after
+   * which an open stream counts as lost and reconnects. Defaults to three
+   * heartbeat intervals.
+   */
+  idleTimeout?: number
 }
 
 export interface SSEEvent {
@@ -81,20 +88,25 @@ export class SSEClient {
   private opened: boolean = false
   private reconnectAttempts: number = 0
   private lastEventId?: string
+  private lastSequence?: number
   private closed: boolean = false
   private listeners: Map<string, Set<(data: any) => void>> = new Map()
 
   constructor(config: SSEConfig) {
+    const heartbeatInterval = config.heartbeatInterval ?? 30000
     this.config = {
       maxRetries: 5,
       retryDelay: 1000,
-      heartbeatInterval: 30000,
       ...config,
+      heartbeatInterval,
+      idleTimeout: config.idleTimeout ?? heartbeatInterval * 3,
     }
   }
 
   async connect(operationId: string, fromSequence: number = 0): Promise<void> {
     this.closed = false
+    this.lastEventId = undefined
+    this.lastSequence = undefined
     return this.open(operationId, fromSequence, false)
   }
 
@@ -154,14 +166,16 @@ export class SSEClient {
 
     if (!response.ok || !response.body) {
       const retryable = response.status === 429 || response.status >= 500
-      return this.failToOpen(
-        connection,
-        new Error(`SSE connection failed: HTTP ${response.status}${await readDetail(response)}`),
-        retryable,
-        operationId,
-        fromSequence,
-        reconnect
+      const error = new Error(
+        `SSE connection failed: HTTP ${response.status}${await readDetail(response)}`
       )
+      if (!reconnect && retryable && this.connection === connection && this.backoff()) {
+        connection.abort()
+        this.connection = undefined
+        await sleep(this.retryDelayFor(this.reconnectAttempts))
+        return this.open(operationId, fromSequence, false)
+      }
+      return this.failToOpen(connection, error, retryable, operationId, fromSequence, reconnect)
     }
 
     if (this.connection !== connection) return
@@ -178,9 +192,10 @@ export class SSEClient {
   }
 
   /**
-   * A connect that never opened. The first connect reports it to the caller; a
-   * reconnect retries what could pass, such as a 503 during a deploy, and
-   * otherwise tells the listeners, since no caller is waiting on it.
+   * A connect that never opened. The first connect reports it to the caller,
+   * once a 429 or 5xx has used up its retries; a reconnect retries what could
+   * pass, such as a 503 during a deploy, and otherwise tells the listeners,
+   * since no caller is waiting on it.
    */
   private failToOpen(
     connection: AbortController,
@@ -218,17 +233,34 @@ export class SSEClient {
       if (this.connection === connection) this.dispatch(event)
     })
 
+    // Any bytes reset the idle timer, so the server's keepalives and
+    // comments keep a quiet stream open.
+    const idleTimeout = this.config.idleTimeout!
+    let idle = false
+    let idleTimer: ReturnType<typeof setTimeout> | undefined
+    const armIdleTimer = () => {
+      if (idleTimer) clearTimeout(idleTimer)
+      if (!(idleTimeout > 0 && Number.isFinite(idleTimeout))) return
+      idleTimer = setTimeout(() => {
+        idle = true
+        connection.abort()
+      }, idleTimeout)
+    }
+
     let failure: unknown
     try {
+      armIdleTimer()
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
+        armIdleTimer()
         parser.feed(decoder.decode(value, { stream: true }))
         if (this.connection !== connection) break
       }
     } catch (error) {
-      failure = error
+      failure = idle ? new Error(`SSE stream idle for ${idleTimeout}ms`) : error
     }
+    if (idleTimer) clearTimeout(idleTimer)
     reader.cancel().catch(() => {})
 
     // Still current means the server went away without saying it was finished.
@@ -291,7 +323,7 @@ export class SSEClient {
         timestamp: new Date(),
       }
 
-      this.lastEventId = event.lastEventId
+      this.track(event, data)
       this.emit('event', sseEvent)
     } catch (error) {
       this.emit('parse_error', { error, rawData: event.data })
@@ -301,7 +333,7 @@ export class SSEClient {
   private handleTypedEvent(eventType: string, event: ParsedEvent): void {
     try {
       const data = JSON.parse(event.data)
-      this.lastEventId = event.lastEventId
+      this.track(event, data)
       // Only a real event shows the stream got anywhere. Resetting when a
       // stream opens would let one that opens and ends retry forever.
       this.reconnectAttempts = 0
@@ -322,6 +354,45 @@ export class SSEClient {
     }
   }
 
+  /**
+   * Record where a reconnect resumes. The API puts the sequence in the event
+   * data as `sequence_number`; an SSE `id:` is honoured when it is numeric.
+   */
+  private track(event: ParsedEvent, data: any): void {
+    if (event.lastEventId) this.lastEventId = event.lastEventId
+    const sequence = data?.sequence_number
+    if (typeof sequence === 'number' && Number.isInteger(sequence) && sequence > 0) {
+      this.lastSequence = Math.max(this.lastSequence ?? 0, sequence)
+    }
+  }
+
+  /** The `from_sequence` for a reconnect: just after the last event seen. */
+  private resumePoint(fromSequence: number): number {
+    if (this.lastSequence !== undefined) return this.lastSequence + 1
+    const id = this.lastEventId ? Number(this.lastEventId) : NaN
+    return Number.isInteger(id) && id >= 0 ? id + 1 : fromSequence
+  }
+
+  private retryDelayFor(attempt: number): number {
+    return this.config.retryDelay! * Math.pow(2, attempt - 1)
+  }
+
+  /**
+   * Take one attempt from the retry budget and announce it. False once the
+   * budget is spent.
+   */
+  private backoff(): boolean {
+    if (this.reconnectAttempts >= this.config.maxRetries!) return false
+    this.reconnectAttempts++
+    this.emit('reconnecting', {
+      attempt: this.reconnectAttempts,
+      delay: this.retryDelayFor(this.reconnectAttempts),
+      lastEventId: this.lastEventId,
+      lastSequence: this.lastSequence,
+    })
+    return true
+  }
+
   private handleError(error: any, operationId: string, fromSequence: number): void {
     if (this.closed) return
 
@@ -329,25 +400,15 @@ export class SSEClient {
     this.connection = undefined
     this.opened = false
 
-    if (this.reconnectAttempts < this.config.maxRetries!) {
-      this.reconnectAttempts++
-      const delay = this.config.retryDelay! * Math.pow(2, this.reconnectAttempts - 1)
-
-      this.emit('reconnecting', {
-        attempt: this.reconnectAttempts,
-        delay,
-        lastEventId: this.lastEventId,
-      })
-
+    if (this.backoff()) {
       setTimeout(() => {
         if (this.closed) return
-        const resumeFrom = this.lastEventId ? parseInt(this.lastEventId) + 1 : fromSequence
-        this.open(operationId, resumeFrom, true).catch((err) => {
+        this.open(operationId, this.resumePoint(fromSequence), true).catch((err) => {
           // A throwing tokenProvider: there is no caller left to reject.
           this.emit('error', { error: err instanceof Error ? err.message : String(err) })
           this.close()
         })
-      }, delay)
+      }, this.retryDelayFor(this.reconnectAttempts))
     } else {
       this.emit('max_retries_exceeded', error)
       this.close()
@@ -388,6 +449,8 @@ export class SSEClient {
     return this.opened
   }
 }
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 /** The payload of a server-sent `event: error`, normalised to carry `error`. */
 function readServerError(raw: string): { error: string; [key: string]: any } {

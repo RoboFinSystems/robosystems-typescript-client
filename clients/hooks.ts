@@ -135,6 +135,7 @@ export function useStreamingQuery(graphId: string) {
   const [error, setError] = useState<Error | null>(null)
   const [rowsReceived, setRowsReceived] = useState(0)
   const clientRef = useRef<QueryClient>(null)
+  const cancelledRef = useRef(false)
 
   useEffect(() => {
     const sdkConfig = getSDKClientConfig()
@@ -160,6 +161,7 @@ export function useStreamingQuery(graphId: string) {
     ): AsyncIterableIterator<any[]> {
       if (!clientRef.current) return
 
+      cancelledRef.current = false
       setIsStreaming(true)
       setError(null)
       setRowsReceived(0)
@@ -187,6 +189,8 @@ export function useStreamingQuery(graphId: string) {
           yield buffer
         }
       } catch (err) {
+        // A stream the caller cancelled ends without an error.
+        if (cancelledRef.current) return
         setError(err as Error)
         throw err
       } finally {
@@ -197,6 +201,7 @@ export function useStreamingQuery(graphId: string) {
   )
 
   const cancel = useCallback(() => {
+    cancelledRef.current = true
     clientRef.current?.close()
     setIsStreaming(false)
   }, [])

@@ -87,6 +87,8 @@ export interface OperatorClientConfig {
    * stream authenticated. Wins over `token` when both are set.
    */
   tokenProvider?: TokenProvider
+  /** REST request timeout in milliseconds (default 60s). */
+  timeout?: number
 }
 
 const DEFAULT_POLL_INTERVAL_MS = 2000
@@ -186,7 +188,10 @@ function throwIfRequestFailed(response: { error?: unknown; response?: Response }
 class PollAbort extends Error {}
 
 export class OperatorClient {
-  private sseClient?: SSEClient
+  /** The streams of the runs being followed, one per run. */
+  private sseClients = new Set<SSEClient>()
+  /** Streams `close()` ended: their runs reject rather than poll on. */
+  private closedByCaller = new WeakSet<SSEClient>()
   private config: OperatorClientConfig
 
   constructor(config: OperatorClientConfig) {
@@ -285,7 +290,7 @@ export class OperatorClient {
     options: OperatorOptions
   ): Promise<OperatorResult> {
     const sseClient = new SSEClient(this.config)
-    this.sseClient = sseClient
+    this.sseClients.add(sseClient)
 
     try {
       await sseClient.connect(operationId)
@@ -295,7 +300,7 @@ export class OperatorClient {
       // that will not hold the connection, the per-user connection cap —
       // must not lose the result. Follow the operation over `/status`,
       // which rides the regular REST auth path, instead.
-      this.sseClient = undefined
+      this.sseClients.delete(sseClient)
       return this.pollForCompletion(operationId, options, streamError)
     }
 
@@ -305,10 +310,8 @@ export class OperatorClient {
 
       const finish = () => {
         settled = true
+        this.sseClients.delete(sseClient)
         sseClient.close()
-        if (this.sseClient === sseClient) {
-          this.sseClient = undefined
-        }
       }
 
       // The stream ended before a terminal event: a reconnect that failed
@@ -320,11 +323,11 @@ export class OperatorClient {
       const followByPolling = (streamError: Error) => {
         if (settled) return
         settled = true
-        if (this.sseClient !== sseClient) {
+        this.sseClients.delete(sseClient)
+        if (this.closedByCaller.has(sseClient)) {
           reject(new OperatorRunError('Operator client closed', 'cancelled', []))
           return
         }
-        this.sseClient = undefined
         this.pollForCompletion(operationId, options, streamError).then(resolve, reject)
       }
 
@@ -482,14 +485,17 @@ export class OperatorClient {
   }
 
   /**
-   * Cancel any active SSE connections
+   * Close the streams of every run this client is following. Each of those
+   * runs rejects with `OperatorRunError` (`cancelled`); the runs themselves
+   * go on server-side.
    */
   close(): void {
-    if (this.sseClient) {
-      // Detach first: a run watching this stream reads the detach as a
-      // deliberate close and rejects instead of polling on.
-      const sseClient = this.sseClient
-      this.sseClient = undefined
+    const sseClients = [...this.sseClients]
+    this.sseClients.clear()
+    for (const sseClient of sseClients) {
+      // Marked first: the run reads the mark as a deliberate close and
+      // rejects instead of polling on.
+      this.closedByCaller.add(sseClient)
       sseClient.close()
     }
   }

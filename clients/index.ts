@@ -22,7 +22,8 @@ import { SSEClient } from './SSEClient'
 export type { TokenProvider } from './graphql/client'
 
 // Structured GraphQL error thrown by facade reads (LedgerClient /
-// InvestorClient / LibraryClient), plus the default request timeout.
+// InvestorClient / LibraryClient), plus the default request timeout, which
+// applies to the facades' GraphQL reads and REST calls alike.
 export { DEFAULT_GRAPHQL_TIMEOUT_MS, GraphQLError } from './graphql/client'
 
 // A `fetch` that replays rate-limited (429) requests. The facade
@@ -59,8 +60,9 @@ export interface RoboSystemsClientConfig {
   maxRetries?: number
   retryDelay?: number
   /**
-   * GraphQL request timeout in milliseconds. Defaults to 60s
-   * (matching the Python client's httpx default) when omitted.
+   * Request timeout in milliseconds for every GraphQL read and every REST
+   * call the facades make (writes, Cypher queries, operator runs, operation
+   * status). Defaults to `DEFAULT_GRAPHQL_TIMEOUT_MS` (60s) when omitted.
    */
   timeout?: number
 }
@@ -136,6 +138,7 @@ export class RoboSystemsClients {
       token: this.config.token,
       tokenProvider: this.config.tokenProvider,
       headers: this.config.headers,
+      timeout: this.config.timeout,
     })
 
     this.operator = new OperatorClient({
@@ -144,6 +147,7 @@ export class RoboSystemsClients {
       token: this.config.token,
       tokenProvider: this.config.tokenProvider,
       headers: this.config.headers,
+      timeout: this.config.timeout,
     })
 
     this.operations = new OperationClient({
@@ -153,6 +157,7 @@ export class RoboSystemsClients {
       tokenProvider: this.config.tokenProvider,
       maxRetries: this.config.maxRetries,
       retryDelay: this.config.retryDelay,
+      timeout: this.config.timeout,
     })
 
     // LedgerClient / InvestorClient / LibraryClient use GraphQL internally
