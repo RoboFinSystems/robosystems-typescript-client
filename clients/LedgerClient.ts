@@ -630,6 +630,14 @@ interface RawClosePeriodResult {
   // ids of schedule Structures whose rules were evaluated during the
   // close. Empty when `rule_summary` is null.
   evaluated_structure_ids?: string[]
+  statements_stamped?: boolean
+  statement_stamp_note?: string | null
+  stamped_statement_sets?: Record<string, string>
+  statement_rule_summary?: Record<string, number> | null
+  shadow?: boolean
+  entries_shadowed?: number
+  gate_findings?: string[]
+  gate_finding_counts?: Record<string, number>
 }
 
 interface RawScheduleCreatedResult {
@@ -672,6 +680,30 @@ export interface ClosePeriodResult {
   ruleSummary: Record<string, number> | null
   /** ids of schedule Structures whose rules were evaluated. */
   evaluatedStructureIds: string[]
+  /** Whether the close stamped the period's canonical statement FactSets. */
+  statementsStamped: boolean
+  /**
+   * Why statements were not stamped, when `statementsStamped` is false:
+   * `no_coa_mapping` | `no_entity` | `no_statement_structures` | `no_taxonomy`.
+   */
+  statementStampNote: string | null
+  /** structure id -> FactSet id for each statement FactSet the close stamped. */
+  stampedStatementSets: Record<string, string>
+  /** Statement-rule outcome across the stamped structures; `null` when none ran. */
+  statementRuleSummary: Record<string, number> | null
+  /**
+   * True when the close ran in shadow (the QuickBooks connection's write
+   * policy is `shadow`): nothing posted or reached QuickBooks, the drafts in
+   * the window were shadowed, and the gates that would have blocked the close
+   * are in `gateFindings`.
+   */
+  shadow: boolean
+  /** Drafts a shadow close took as expectations instead of posting; 0 outside shadow. */
+  entriesShadowed: number
+  /** Blocker codes a shadow close recorded instead of enforcing; empty outside shadow. */
+  gateFindings: string[]
+  /** Each finding's size: days stale for `sync_stale`, a count for the rest. */
+  gateFindingCounts: Record<string, number>
 }
 
 /**
@@ -1627,7 +1659,9 @@ export class LedgerClient {
    * Receivables or payables aged at a date (`options.asOf`, `YYYY-MM-DD`,
    * default today on the server): totals by days past due, a row per
    * counterparty, and each entity's open items tied out to its receivables
-   * or payables account (`differenceCents`, never plugged). `options.scope`
+   * or payables account (`differenceCents`, never plugged: open items less
+   * the control balance less `pendingCloseCents`, what the next close will
+   * post from documents the aging already counts). `options.scope`
    * is `entity` (one entity's books, `options.entityId` default the group
    * parent) or `group` (the parent and its members consolidated in full,
    * with what they owe each other in `intercompany` and `pairs`). An item
@@ -2869,6 +2903,14 @@ export class LedgerClient {
       fiscalCalendar: rawFiscalCalendarToCamel(raw.fiscal_calendar),
       ruleSummary: raw.rule_summary ?? null,
       evaluatedStructureIds: raw.evaluated_structure_ids ?? [],
+      statementsStamped: raw.statements_stamped ?? false,
+      statementStampNote: raw.statement_stamp_note ?? null,
+      stampedStatementSets: raw.stamped_statement_sets ?? {},
+      statementRuleSummary: raw.statement_rule_summary ?? null,
+      shadow: raw.shadow ?? false,
+      entriesShadowed: raw.entries_shadowed ?? 0,
+      gateFindings: raw.gate_findings ?? [],
+      gateFindingCounts: raw.gate_finding_counts ?? {},
     }
   }
 
@@ -4433,7 +4475,12 @@ function entityResponseToCamel(raw: LedgerEntityResponse): LedgerEntity {
     addressState: raw.address_state ?? null,
     addressPostalCode: raw.address_postal_code ?? null,
     addressCountry: raw.address_country ?? null,
+    consolidationMethod: raw.consolidation_method ?? 'none',
+    entityRole: raw.entity_role ?? 'operating',
+    joinedOn: raw.joined_on ?? null,
+    leftOn: raw.left_on ?? null,
+    isFormer: raw.is_former ?? false,
     createdAt: raw.created_at ?? null,
     updatedAt: raw.updated_at ?? null,
-  } as LedgerEntity
+  }
 }

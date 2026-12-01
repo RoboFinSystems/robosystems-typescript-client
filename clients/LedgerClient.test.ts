@@ -1347,6 +1347,28 @@ describe('LedgerClient', () => {
       mockFetch.mockResolvedValueOnce(restErrorResponse('No fields provided', 400))
       await expect(client.updateEntity('graph_1', {})).rejects.toThrow(/Update entity failed/)
     })
+
+    it("keeps a subsidiary's group membership, as getEntity reads it", async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('update-entity', {
+          id: 'ent_sub',
+          name: 'Northside',
+          consolidation_method: 'full',
+          entity_role: 'operating',
+          joined_on: '2026-01-01',
+          left_on: '2026-09-30',
+          is_former: true,
+        })
+      )
+      const entity = await client.updateEntity('graph_1', { name: 'Northside' })
+      expect(entity).toMatchObject({
+        consolidationMethod: 'full',
+        entityRole: 'operating',
+        joinedOn: '2026-01-01',
+        leftOn: '2026-09-30',
+        isFormer: true,
+      })
+    })
   })
 
   describe('createEntity', () => {
@@ -1588,6 +1610,36 @@ describe('LedgerClient', () => {
   })
 
   describe('closePeriod', () => {
+    it('reports a shadow close with the gates it recorded', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('close-period', {
+          period: '2026-03',
+          entries_posted: 0,
+          target_auto_advanced: false,
+          fiscal_calendar: { periods: [] },
+          statements_stamped: false,
+          statement_stamp_note: 'no_coa_mapping',
+          stamped_statement_sets: {},
+          statement_rule_summary: null,
+          shadow: true,
+          entries_shadowed: 7,
+          gate_findings: ['sync_stale', 'unmapped_accounts'],
+          gate_finding_counts: { sync_stale: 3, unmapped_accounts: 2 },
+        })
+      )
+      const result = await client.closePeriod('graph_1', '2026-03')
+      expect(result).toMatchObject({
+        shadow: true,
+        entriesShadowed: 7,
+        gateFindings: ['sync_stale', 'unmapped_accounts'],
+        gateFindingCounts: { sync_stale: 3, unmapped_accounts: 2 },
+        statementsStamped: false,
+        statementStampNote: 'no_coa_mapping',
+        stampedStatementSets: {},
+        statementRuleSummary: null,
+      })
+    })
+
     it('closes the group parent when no entity is named', async () => {
       mockFetch.mockResolvedValueOnce(
         envelopeResponse('close-period', { period: '2026-03', fiscal_calendar: { periods: [] } })
@@ -3974,6 +4026,12 @@ describe('LedgerClient', () => {
         entityId: 'ent_parent',
         scope: 'group',
       })
+    })
+
+    it('asks for what the next close will post beside the tie-out', async () => {
+      mockFetch.mockResolvedValue(gqlResponse({ agedReceivables: { kind: 'receivables' } }))
+      await client.getAgedBalances('graph_1', 'receivables')
+      expect(variablesOf(0).query).toMatch(/tieOuts\s*\{[^}]*\}[^}]*pendingCloseCents/)
     })
 
     it('reads payables from their own field, one entity today by default', async () => {
