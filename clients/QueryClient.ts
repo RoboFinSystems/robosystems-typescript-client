@@ -8,6 +8,7 @@
 import { executeCypher } from '../sdk/sdk.gen'
 import type { ExecuteCypherData } from '../sdk/types.gen'
 import type { TokenProvider } from './graphql/client'
+import { DEFAULT_GRAPHQL_TIMEOUT_MS } from './graphql/client'
 import { restCallOptions } from './rest'
 import { EventType, SSEClient } from './SSEClient'
 
@@ -47,12 +48,14 @@ export interface QueuedQueryResponse {
 
 export class QueryClient {
   private sseClient?: SSEClient
+  private streams = new Set<AbortController>()
   private config: {
     baseUrl: string
     credentials?: 'include' | 'same-origin' | 'omit'
     headers?: Record<string, string>
     token?: string // JWT token for authentication
     tokenProvider?: TokenProvider // consulted on every SSE connect; wins over `token`
+    timeout?: number // REST request timeout in milliseconds (default 60s)
   }
 
   constructor(config: {
@@ -61,6 +64,7 @@ export class QueryClient {
     headers?: Record<string, string>
     token?: string // JWT token for authentication
     tokenProvider?: TokenProvider // consulted on every SSE connect; wins over `token`
+    timeout?: number // REST request timeout in milliseconds (default 60s)
   }) {
     this.config = config
   }
@@ -70,55 +74,24 @@ export class QueryClient {
     request: QueryRequest,
     options: QueryOptions = {}
   ): Promise<QueryResult | AsyncIterableIterator<any>> {
-    const data: ExecuteCypherData = {
-      url: '/v1/graphs/{graph_id}/query/cypher' as const,
-      path: { graph_id: graphId },
-      body: {
-        query: request.query,
-        parameters: request.parameters,
-        timeout: request.timeout,
-      },
-      query: {
-        mode: options.mode,
-        chunk_size: options.chunkSize,
-        test_mode: options.testMode,
-      },
-      // For streaming mode, don't parse response - get raw Response object
-      ...(options.mode === 'stream' ? { parseAs: 'stream' as const } : {}),
+    if (options.mode === 'stream') {
+      return collectChunks(this.streamChunks(graphId, request, options), graphId)
     }
 
-    const response = await executeCypher({ ...(await restCallOptions(this.config)), ...data })
+    const response = await executeCypher({
+      ...(await restCallOptions(this.config)),
+      ...cypherData(graphId, request, options),
+    })
+    throwIfFailed(response)
+    return this.readResult(response.data, graphId, options)
+  }
 
-    // Check for errors in the response (network errors, etc.)
-    if ('error' in response && response.error) {
-      const error = response.error as Error
-      throw error instanceof Error ? error : new Error(String(error))
-    }
-
-    // Check if this is a raw stream response (when parseAs: 'stream')
-    if (options.mode === 'stream' && response.response) {
-      const contentType = response.response.headers.get('content-type') || ''
-
-      if (contentType.includes('application/x-ndjson')) {
-        return this.parseNDJSONResponse(response.response, graphId)
-      } else if (contentType.includes('application/json')) {
-        // Fallback: parse JSON manually
-        const data = await response.response.json()
-        if (data.data !== undefined && data.columns) {
-          return {
-            data: data.data,
-            columns: data.columns,
-            row_count: data.row_count || data.data.length,
-            execution_time_ms: data.execution_time_ms || 0,
-            graph_id: graphId,
-            timestamp: data.timestamp || new Date().toISOString(),
-          }
-        }
-      }
-    }
-
-    const responseData = response.data as any
-
+  /** A JSON answer: the rows themselves, or a queued query to wait for. */
+  private async readResult(
+    responseData: any,
+    graphId: string,
+    options: QueryOptions
+  ): Promise<QueryResult> {
     // Check if this is an immediate response
     if (responseData?.data !== undefined && responseData?.columns) {
       return {
@@ -151,113 +124,74 @@ export class QueryClient {
     throw new Error('Unexpected response format from query endpoint')
   }
 
-  private async parseNDJSONResponse(response: Response, graphId: string): Promise<QueryResult> {
-    const allData: any[] = []
-    let columns: string[] | null = null
-    let totalRows = 0
-    let executionTimeMs = 0
-    const parseErrors: { line: number; error: string }[] = []
-    let lineNumber = 0
-
-    // Use streaming reader to avoid "body already read" error
-    const reader = response.body?.getReader()
-    if (!reader) {
-      throw new Error('Response body is not readable')
+  /**
+   * A stream-mode query's chunks as they arrive. Each wait on the server is
+   * bounded by `timeout`, rather than the whole download by one deadline, so
+   * a slow reader does not count against it. `close()` ends the stream.
+   */
+  private async *streamChunks(
+    graphId: string,
+    request: QueryRequest,
+    options: QueryOptions
+  ): AsyncGenerator<StreamChunk> {
+    const controller = new AbortController()
+    this.streams.add(controller)
+    const timeout = this.config.timeout ?? DEFAULT_GRAPHQL_TIMEOUT_MS
+    const bounded: Bounded = async (work) => {
+      const timer = setTimeout(
+        () => controller.abort(new Error(`Query stream timed out after ${timeout}ms`)),
+        timeout
+      )
+      try {
+        return await work
+      } finally {
+        clearTimeout(timer)
+      }
     }
-
-    const decoder = new TextDecoder()
-    let buffer = ''
 
     try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
+      const call = await restCallOptions(this.config, {
+        signal: controller.signal,
+        deadline: false,
+      })
+      const response = await bounded(
+        executeCypher({ ...call, ...cypherData(graphId, request, { ...options, mode: 'stream' }) })
+      )
+      throwIfFailed(response)
 
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        buffer = lines.pop() || ''
-
-        for (const line of lines) {
-          lineNumber++
-          if (!line.trim()) continue
-
-          try {
-            const chunk = JSON.parse(line)
-
-            // Extract columns from first chunk
-            if (columns === null && chunk.columns) {
-              columns = chunk.columns
-            }
-
-            // Aggregate data rows (NDJSON uses "rows", regular JSON uses "data")
-            if (chunk.rows) {
-              allData.push(...chunk.rows)
-              totalRows += chunk.rows.length
-            } else if (chunk.data) {
-              allData.push(...chunk.data)
-              totalRows += chunk.data.length
-            }
-
-            // Track execution time (use max from all chunks)
-            if (chunk.execution_time_ms) {
-              executionTimeMs = Math.max(executionTimeMs, chunk.execution_time_ms)
-            }
-          } catch (error) {
-            parseErrors.push({
-              line: lineNumber,
-              error: error instanceof Error ? error.message : String(error),
-            })
-          }
+      const raw = response.response
+      const contentType = raw?.headers.get('content-type') || ''
+      if (contentType.includes('application/x-ndjson')) {
+        yield* readNDJSON(raw, bounded)
+      } else if (contentType.includes('application/json')) {
+        const result = await this.readResult(await bounded(raw.json()), graphId, options)
+        yield {
+          rows: result.data,
+          columns: result.columns,
+          executionTimeMs: result.execution_time_ms,
+          complete: true,
         }
-      }
-
-      // Parse any remaining buffer
-      if (buffer.trim()) {
-        lineNumber++
-        try {
-          const chunk = JSON.parse(buffer)
-          if (columns === null && chunk.columns) {
-            columns = chunk.columns
-          }
-          if (chunk.rows) {
-            allData.push(...chunk.rows)
-            totalRows += chunk.rows.length
-          } else if (chunk.data) {
-            allData.push(...chunk.data)
-            totalRows += chunk.data.length
-          }
-          if (chunk.execution_time_ms) {
-            executionTimeMs = Math.max(executionTimeMs, chunk.execution_time_ms)
-          }
-        } catch (error) {
-          parseErrors.push({
-            line: lineNumber,
-            error: error instanceof Error ? error.message : String(error),
-          })
-        }
+      } else {
+        throw new Error('Unexpected response format from query endpoint')
       }
     } catch (error) {
-      throw new Error(`NDJSON stream reading error: ${error}`, { cause: error })
+      if (controller.signal.aborted && controller.signal.reason instanceof Error) {
+        throw new Error(controller.signal.reason.message, { cause: error })
+      }
+      throw error
+    } finally {
+      this.streams.delete(controller)
+      // Releases the connection when the consumer stopped reading early.
+      controller.abort()
     }
+  }
 
-    // Report parse errors if any occurred
-    if (parseErrors.length > 0) {
-      const errorDetails = parseErrors.slice(0, 3).map((e) => `line ${e.line}: ${e.error}`)
-      const moreErrors = parseErrors.length > 3 ? ` (and ${parseErrors.length - 3} more)` : ''
-      throw new Error(
-        `NDJSON parsing failed for ${parseErrors.length} line(s): ${errorDetails.join('; ')}${moreErrors}`
-      )
-    }
-
-    // Return aggregated result
-    return {
-      data: allData,
-      columns: columns || [],
-      row_count: totalRows,
-      execution_time_ms: executionTimeMs,
-      graph_id: graphId,
-      timestamp: new Date().toISOString(),
-    }
+  /** Aggregate an NDJSON response into one result. */
+  private async parseNDJSONResponse(response: Response, graphId: string): Promise<QueryResult> {
+    return collectChunks(
+      readNDJSON(response, (work) => work),
+      graphId
+    )
   }
 
   private async waitForQueryCompletion(
@@ -335,32 +269,36 @@ export class QueryClient {
     ) as Promise<QueryResult>
   }
 
-  // Streaming query for large results
+  /**
+   * Rows of a large result as the server streams them. Throws if the server
+   * reports an error mid-stream or the stream ends before the query
+   * completed; `close()` ends it.
+   */
   async *streamQuery(
     graphId: string,
     cypher: string,
     parameters?: Record<string, any>,
     chunkSize: number = 1000
   ): AsyncIterableIterator<any> {
-    const result = await this.executeQuery(
+    for await (const chunk of this.streamChunks(
       graphId,
       { query: cypher, parameters },
       { mode: 'stream', chunkSize }
-    )
-
-    if (Symbol.asyncIterator in (result as any)) {
-      yield* result as AsyncIterableIterator<any>
-    } else {
-      // If not streaming, yield all results at once
-      yield* (result as QueryResult).data
+    )) {
+      yield* chunk.rows
     }
   }
 
-  // Cancel any active SSE connections
+  /** Close the queued-query stream and every NDJSON stream in flight. */
   close(): void {
     if (this.sseClient) {
       this.sseClient.close()
       this.sseClient = undefined
+    }
+    const streams = [...this.streams]
+    this.streams.clear()
+    for (const stream of streams) {
+      stream.abort(new Error('Query stream closed before the query completed'))
     }
   }
 }
@@ -372,5 +310,152 @@ export class QueuedQueryError extends Error {
   constructor(public queueInfo: QueuedQueryResponse) {
     super('Query was queued')
     this.name = 'QueuedQueryError'
+  }
+}
+
+/** Awaits one wait on the server, ending the stream if it takes too long. */
+type Bounded = <T>(work: Promise<T>) => Promise<T>
+
+/** One NDJSON line of a stream-mode result. */
+interface StreamChunk {
+  rows: any[]
+  columns?: string[]
+  executionTimeMs?: number
+  complete: boolean
+}
+
+function cypherData(
+  graphId: string,
+  request: QueryRequest,
+  options: QueryOptions
+): ExecuteCypherData {
+  return {
+    url: '/v1/graphs/{graph_id}/query/cypher' as const,
+    path: { graph_id: graphId },
+    body: {
+      query: request.query,
+      parameters: request.parameters,
+      timeout: request.timeout,
+    },
+    query: {
+      mode: options.mode,
+      chunk_size: options.chunkSize,
+      test_mode: options.testMode,
+    },
+    // For streaming mode, don't parse response - get raw Response object
+    ...(options.mode === 'stream' ? { parseAs: 'stream' as const } : {}),
+  }
+}
+
+/** Network errors and API refusals, which the generated client returns rather than throws. */
+function throwIfFailed(response: { error?: unknown }): void {
+  if ('error' in response && response.error) {
+    const error = response.error as Error
+    throw error instanceof Error ? error : new Error(String(error))
+  }
+}
+
+/**
+ * An NDJSON body, one parsed line at a time, as the bytes arrive. Throws on
+ * the server's in-band `{"error": ...}` line, on a line that is not JSON, and
+ * when the body ends without the final `{"complete": true}` line.
+ */
+async function* readNDJSON(response: Response, bounded: Bounded): AsyncGenerator<StreamChunk> {
+  const reader = response.body?.getReader()
+  if (!reader) {
+    throw new Error('Response body is not readable')
+  }
+
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let lineNumber = 0
+  let complete = false
+
+  try {
+    for (;;) {
+      let read: ReadableStreamReadResult<Uint8Array>
+      try {
+        read = await bounded(reader.read())
+      } catch (error) {
+        throw new Error(`NDJSON stream reading error: ${error}`, { cause: error })
+      }
+      if (read.done) break
+
+      buffer += decoder.decode(read.value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+      for (const line of lines) {
+        const chunk = parseNDJSONLine(line, ++lineNumber)
+        if (!chunk) continue
+        complete ||= chunk.complete
+        yield chunk
+      }
+    }
+
+    buffer += decoder.decode()
+    const chunk = parseNDJSONLine(buffer, ++lineNumber)
+    if (chunk) {
+      complete ||= chunk.complete
+      yield chunk
+    }
+  } finally {
+    reader.cancel().catch(() => {})
+  }
+
+  if (!complete) {
+    throw new Error('NDJSON stream ended before the query completed')
+  }
+}
+
+function parseNDJSONLine(line: string, lineNumber: number): StreamChunk | null {
+  if (!line.trim()) return null
+
+  let chunk: any
+  try {
+    chunk = JSON.parse(line)
+  } catch (error) {
+    throw new Error(
+      `NDJSON parsing failed for 1 line(s): line ${lineNumber}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
+    )
+  }
+
+  if (chunk?.error) {
+    throw new Error(`Query failed: ${String(chunk.error)}`)
+  }
+  return {
+    rows: chunk?.rows ?? chunk?.data ?? [],
+    columns: chunk?.columns,
+    executionTimeMs: chunk?.execution_time_ms,
+    complete: chunk?.complete === true,
+  }
+}
+
+async function collectChunks(
+  chunks: AsyncIterable<StreamChunk>,
+  graphId: string
+): Promise<QueryResult> {
+  const data: any[] = []
+  let columns: string[] | null = null
+  let executionTimeMs = 0
+
+  for await (const chunk of chunks) {
+    if (columns === null && chunk.columns) {
+      columns = chunk.columns
+    }
+    data.push(...chunk.rows)
+    // Track execution time (use max from all chunks)
+    if (chunk.executionTimeMs) {
+      executionTimeMs = Math.max(executionTimeMs, chunk.executionTimeMs)
+    }
+  }
+
+  return {
+    data,
+    columns: columns || [],
+    row_count: data.length,
+    execution_time_ms: executionTimeMs,
+    graph_id: graphId,
+    timestamp: new Date().toISOString(),
   }
 }

@@ -26,10 +26,11 @@ import { ClientError, GraphQLClient } from 'graphql-request'
 import { createRetryingFetch, DEFAULT_MAX_RETRIES, DEFAULT_RETRY_DELAY_MS } from '../retry'
 
 /**
- * Default request timeout for GraphQL calls, in milliseconds.
+ * Default request timeout for the facades, in milliseconds: every GraphQL
+ * read and every REST call (see `../rest`). The Python client uses the
+ * same default.
  *
- * Matches the Python client's httpx default (60 seconds). Without a
- * timeout a hung backend hangs callers forever — every GraphQL request
+ * Without a timeout a hung backend hangs callers forever — every request
  * carries an `AbortSignal.timeout(...)` so transport stalls surface as
  * an abort error instead of an eternal pending promise. Override
  * per-client via `GraphQLClientConfig.timeout`.
@@ -111,8 +112,8 @@ export interface GraphQLClientConfig {
   credentials?: 'include' | 'same-origin' | 'omit'
   /**
    * Request timeout in milliseconds. Defaults to
-   * {@link DEFAULT_GRAPHQL_TIMEOUT_MS} (60s, matching the Python
-   * client). Applied per request via `AbortSignal.timeout(...)`.
+   * {@link DEFAULT_GRAPHQL_TIMEOUT_MS} (60s). Applied per request via
+   * `AbortSignal.timeout(...)`.
    */
   timeout?: number
   /**

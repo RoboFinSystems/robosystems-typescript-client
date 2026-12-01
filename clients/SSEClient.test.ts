@@ -658,3 +658,116 @@ describe('SSEClient listeners and close', () => {
     expect(net.streams).toHaveLength(1)
   })
 })
+
+describe('SSEClient idle timeout', () => {
+  it('reconnects a stream that goes silent', async () => {
+    const { client, stream } = await connected({ idleTimeout: 30 })
+    const onReconnecting = vi.fn()
+    client.on('reconnecting', onReconnecting)
+
+    stream.send('connected', {})
+    const second = await net.opened(2)
+
+    expect(stream.closed).toBe(true)
+    expect(onReconnecting).toHaveBeenCalledTimes(1)
+    client.close()
+    expect(second.closed).toBe(true)
+  })
+
+  it('counts comments and keepalives as activity', async () => {
+    const { client, stream } = await connected({ idleTimeout: 40 })
+
+    for (let i = 0; i < 6; i++) {
+      stream.raw(i % 2 ? ': ping\n\n' : 'event: keepalive\ndata: {}\n\n')
+      await tick(15)
+    }
+
+    expect(net.streams).toHaveLength(1)
+    expect(stream.closed).toBe(false)
+    client.close()
+  })
+
+  it('defaults to three heartbeat intervals', () => {
+    expect((new SSEClient({ baseUrl: BASE_URL }) as any).config.idleTimeout).toBe(90_000)
+    expect(
+      (new SSEClient({ baseUrl: BASE_URL, heartbeatInterval: 10_000 }) as any).config.idleTimeout
+    ).toBe(30_000)
+  })
+})
+
+describe('SSEClient resume point', () => {
+  it('resumes after the last sequence number the server sent', async () => {
+    const { client, stream } = await connected()
+
+    stream.send(EventType.OPERATION_PROGRESS, { sequence_number: 1, message: 'a' })
+    stream.send(EventType.OPERATION_PROGRESS, { sequence_number: 2, message: 'b' })
+    await tick()
+    stream.drop()
+    const second = await net.opened(2)
+
+    expect(new URL(second.url).searchParams.get('from_sequence')).toBe('3')
+    client.close()
+  })
+
+  it('resumes after the last sequence of an unnamed message too', async () => {
+    const { client, stream } = await connected()
+
+    stream.send('message', { sequence_number: 7 })
+    await tick()
+    stream.drop()
+    const second = await net.opened(2)
+
+    expect(new URL(second.url).searchParams.get('from_sequence')).toBe('8')
+    client.close()
+  })
+
+  it('keeps the requested starting point when no sequenced event arrived', async () => {
+    const client = new SSEClient({ baseUrl: BASE_URL, retryDelay: 1 })
+    await client.connect('op_123', 5)
+    await tick()
+
+    net.last().send('keepalive', {})
+    net.last().drop()
+    const second = await net.opened(2)
+
+    expect(new URL(second.url).searchParams.get('from_sequence')).toBe('5')
+    client.close()
+  })
+})
+
+describe('SSEClient first open', () => {
+  it.each([429, 503])('retries a %s on the first connect and then opens', async (status) => {
+    net.answerNext(new Response('busy', { status }))
+    const client = new SSEClient({ baseUrl: BASE_URL, retryDelay: 1 })
+    const onReconnecting = vi.fn()
+    client.on('reconnecting', onReconnecting)
+
+    await client.connect('op_123')
+
+    expect(net.fetch).toHaveBeenCalledTimes(2)
+    expect(onReconnecting).toHaveBeenCalledTimes(1)
+    expect(client.isConnected()).toBe(true)
+    client.close()
+  })
+
+  it('rejects once the retries run out', async () => {
+    for (let i = 0; i < 3; i++) net.answerNext(new Response('busy', { status: 503 }))
+    const client = new SSEClient({ baseUrl: BASE_URL, retryDelay: 1, maxRetries: 2 })
+
+    await expect(client.connect('op_123')).rejects.toThrow('SSE connection failed: HTTP 503 busy')
+    expect(net.fetch).toHaveBeenCalledTimes(3)
+    expect(client.isConnected()).toBe(false)
+  })
+
+  it('rejects a connect closed during the backoff', async () => {
+    net.answerNext(new Response('busy', { status: 503 }))
+    const client = new SSEClient({ baseUrl: BASE_URL, retryDelay: 20 })
+
+    const connecting = client.connect('op_123')
+    await tick(5)
+    client.close()
+
+    await expect(connecting).rejects.toThrow('SSE stream closed before opening')
+    expect(net.fetch).toHaveBeenCalledTimes(1)
+  })
+})

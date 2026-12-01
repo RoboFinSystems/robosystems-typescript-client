@@ -106,7 +106,7 @@ interface InvestorClientConfig {
    * request and REST write so refreshes flow through automatically.
    */
   tokenProvider?: TokenProvider
-  /** GraphQL request timeout in milliseconds (default 60s). */
+  /** GraphQL and REST request timeout in milliseconds (default 60s). */
   timeout?: number
   /**
    * Replays of a rate-limited (429) request. Defaults to

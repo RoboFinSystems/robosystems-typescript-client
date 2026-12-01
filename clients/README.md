@@ -81,7 +81,7 @@ const portfolios = await clients.investor.listPortfolios(graphId)
 
 ## Domain facades
 
-Reads return camelCase GraphQL shapes, with `null` for a missing record where the type allows it. Most writes unwrap the operation envelope and return its `result`. Some create methods take an idempotency key, sent as `Idempotency-Key`; others have no parameter for one. The `timeout` option (default 60 seconds) applies to GraphQL reads only.
+Reads return camelCase GraphQL shapes, with `null` for a missing record where the type allows it. Most writes unwrap the operation envelope and return its `result`. Some create methods take an idempotency key, sent as `Idempotency-Key`; others have no parameter for one. The `timeout` option (default 60 seconds) bounds every GraphQL read and REST call; a stream instead ends when it goes silent for `idleTimeout` (default 90 seconds) and reconnects.
 
 **LedgerClient:** entities, accounts, transactions and journal entries, event blocks and handlers, agents, aged balances, dimensions, trial balance and account register, taxonomies and mappings, information blocks, schedules, fiscal calendar and period close, reconciliations, consolidation, reports, statements, sharing and publish lists. Many methods take an `entityId` and default to the group parent.
 
@@ -213,7 +213,7 @@ function Entities({ graphId }: { graphId: string }) {
 }
 ```
 
-`execute` returns `null` on failure and sets `error`; it replaces any `onQueueUpdate` or `onProgress` you pass. `useStreamingQuery` is built on `streamQuery`, so batches start only after the whole response has arrived, and its `cancel` closes a stream connection without aborting an HTTP response in flight. Passing an id to `useOperation` starts monitoring on mount; with no id, call `monitor(id, timeout?)`.
+`execute` returns `null` on failure and sets `error`; it replaces any `onQueueUpdate` or `onProgress` you pass. `useStreamingQuery` is built on `streamQuery`, so batches arrive as the server sends them, and its `cancel` aborts the request in flight. Passing an id to `useOperation` starts monitoring on mount; with no id, call `monitor(id, timeout?)`.
 
 ## Errors
 

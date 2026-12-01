@@ -526,6 +526,64 @@ describe('OperatorClient queued runs', () => {
       await expect(pending).rejects.toThrow('Operator client closed')
       expect(mockFetch).toHaveBeenCalledTimes(1)
     })
+
+    describe('with two runs in flight on one client', () => {
+      const url = (input: any) => (typeof input === 'string' ? input : input.url)
+
+      beforeEach(() => {
+        mockFetch.mockImplementation(async (input: any) => {
+          const path = new URL(url(input)).pathname
+          if (path === '/v1/graphs/graph_a/operator') return queuedResponse('op_a')
+          if (path === '/v1/graphs/graph_b/operator') return queuedResponse('op_b')
+          if (path === '/v1/operations/op_a/status') {
+            return createMockResponse({
+              operation_id: 'op_a',
+              status: 'completed',
+              result: completedResult,
+            })
+          }
+          throw new Error(`unexpected request ${path}`)
+        })
+      })
+
+      it("follows a run over status when its stream drops while another run's is open", async () => {
+        const client = new OperatorClient({
+          baseUrl: 'http://localhost:8000',
+          token: 'jwt',
+          retryDelay: 1,
+        } as any)
+
+        const runA = client.executeQuery('graph_a', { message: 'a' }, { pollIntervalMs: 1 })
+        const streamA = await net.opened(1)
+        const runB = client.executeQuery('graph_b', { message: 'b' }, { pollIntervalMs: 1 })
+        const streamB = await net.opened(2)
+        streamA.send('error', { error: 'Too many concurrent SSE connections (limit: 3)' })
+
+        await expect(runA).resolves.toMatchObject({
+          content: completedResult.content,
+          operation_id: 'op_a',
+        })
+        expect(streamB.closed).toBe(false)
+
+        client.close()
+        await expect(runB).rejects.toThrow('Operator client closed')
+      })
+
+      it('closes every run on close()', async () => {
+        const client = new OperatorClient({ baseUrl: 'http://localhost:8000', token: 'jwt' })
+
+        const runA = client.executeQuery('graph_a', { message: 'a' })
+        const streamA = await net.opened(1)
+        const runB = client.executeQuery('graph_b', { message: 'b' })
+        const streamB = await net.opened(2)
+        client.close()
+
+        await expect(runA).rejects.toThrow('Operator client closed')
+        await expect(runB).rejects.toThrow('Operator client closed')
+        expect(streamA.closed).toBe(true)
+        expect(streamB.closed).toBe(true)
+      })
+    })
   })
 
   it('surfaces a failed run from the status fallback', async () => {

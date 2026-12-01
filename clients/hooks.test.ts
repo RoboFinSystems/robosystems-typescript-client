@@ -8,6 +8,7 @@ import {
   useSDKClients,
   useStreamingQuery,
 } from './hooks'
+import { QueryClient } from './QueryClient'
 
 // Mock the SDK client
 vi.mock('../sdk/client.gen', () => ({
@@ -252,6 +253,53 @@ describe('useStreamingQuery', () => {
     expect(result.current.rowsReceived).toBe(0)
     expect(typeof result.current.stream).toBe('function')
     expect(typeof result.current.cancel).toBe('function')
+  })
+
+  it('ends quietly when cancelled mid-stream', async () => {
+    let stop!: (error: Error) => void
+    const stopped = new Promise<never>((_resolve, reject) => {
+      stop = reject
+    })
+    stopped.catch(() => {})
+    const streamSpy = vi
+      .spyOn(QueryClient.prototype, 'streamQuery')
+      .mockImplementation(async function* () {
+        yield { id: 1 }
+        await stopped
+      })
+    const closeSpy = vi
+      .spyOn(QueryClient.prototype, 'close')
+      .mockImplementation(() => stop(new Error('Query stream closed before the query completed')))
+
+    try {
+      const { result } = renderHook(() => useStreamingQuery('graph_1'))
+      const batches: unknown[] = []
+      let failure: unknown
+      const consuming = (async () => {
+        try {
+          for await (const batch of result.current.stream('MATCH (n) RETURN n', undefined, 1)) {
+            batches.push(batch)
+          }
+        } catch (error) {
+          failure = error
+        }
+      })()
+      await waitFor(() => expect(batches).toHaveLength(1))
+
+      act(() => {
+        result.current.cancel()
+      })
+      await act(async () => {
+        await consuming
+      })
+
+      expect(failure).toBeUndefined()
+      expect(result.current.error).toBeNull()
+      expect(result.current.isStreaming).toBe(false)
+    } finally {
+      streamSpy.mockRestore()
+      closeSpy.mockRestore()
+    }
   })
 
   it('should cancel and reset streaming state', () => {

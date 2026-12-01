@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { client } from '../sdk/client.gen'
 import { resetSDKClientConfig, setSDKClientConfig } from './config'
-import { createGraphQLClient } from './graphql/client'
+import { createGraphQLClient, DEFAULT_GRAPHQL_TIMEOUT_MS } from './graphql/client'
 import { RoboSystemsClients } from './index'
+import { LedgerClient } from './LedgerClient'
 import { OperationClient } from './OperationClient'
 import { OperatorClient } from './OperatorClient'
 import { QueryClient } from './QueryClient'
@@ -188,5 +189,92 @@ describe('one credential per request', () => {
     expect(sent.get('Authorization')).toBe('Bearer eyJ.session')
     expect(sent.has('X-API-Key')).toBe(false)
     expect(sent.get('X-Trace')).toBe('1')
+  })
+})
+
+describe('every facade REST call has a deadline', () => {
+  // A server that accepts the request and never answers: only the request's
+  // own signal can end the wait.
+  let mockFetch: ReturnType<typeof vi.fn>
+
+  function hang(input: Request | string, init?: RequestInit): Promise<Response> {
+    const signal = init?.signal ?? (input as Request).signal
+    return new Promise((_resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+    })
+  }
+
+  async function settlesWithin(call: Promise<unknown>, ms: number): Promise<boolean> {
+    const settled = call.then(
+      () => true,
+      () => true
+    )
+    const pending = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms))
+    return Promise.race([settled, pending])
+  }
+
+  beforeEach(() => {
+    mockFetch = vi.fn(hang)
+    globalThis.fetch = mockFetch as unknown as typeof fetch
+  })
+
+  afterEach(() => {
+    client.setConfig({ fetch: undefined })
+    vi.restoreAllMocks()
+  })
+
+  it('ends a stalled write at the configured timeout, without replaying it', async () => {
+    const clients = new RoboSystemsClients({ baseUrl: 'https://api.example', timeout: 50 })
+
+    const write = clients.ledger.updateEntity('kg_1', { name: 'ACME' })
+
+    expect(await settlesWithin(write, 1000)).toBe(true)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [
+      'a Cypher query',
+      (c: RoboSystemsClients) =>
+        c.query.executeQuery('kg_1', { query: 'RETURN 1' }, { mode: 'sync' }),
+    ],
+    ['an operator run', (c: RoboSystemsClients) => c.operator.query('kg_1', 'hi')],
+    ['an operation status read', (c: RoboSystemsClients) => c.operations.getStatus('op_1')],
+  ])('ends %s at the configured timeout', async (_label, call) => {
+    const clients = new RoboSystemsClients({ baseUrl: 'https://api.example', timeout: 50 })
+
+    try {
+      expect(await settlesWithin(call(clients), 1000)).toBe(true)
+    } finally {
+      clients.close()
+    }
+  })
+
+  it('gives a standalone facade the same deadline', async () => {
+    const ledger = new LedgerClient({ baseUrl: 'https://api.example', timeout: 50 })
+
+    expect(await settlesWithin(ledger.updateEntity('kg_1', { name: 'ACME' }), 1000)).toBe(true)
+  })
+
+  it('defaults to the GraphQL timeout', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+
+    await restCallOptions({ baseUrl: 'https://api.example' })
+
+    expect(timeout).toHaveBeenCalledWith(DEFAULT_GRAPHQL_TIMEOUT_MS)
+    expect(DEFAULT_GRAPHQL_TIMEOUT_MS).toBe(60_000)
+  })
+
+  it("composes the deadline with the caller's own signal", async () => {
+    const caller = new AbortController()
+    const { signal } = await restCallOptions(
+      { baseUrl: 'https://api.example', timeout: 60_000 },
+      { signal: caller.signal }
+    )
+
+    caller.abort(new Error('caller stopped'))
+
+    expect(signal?.aborted).toBe(true)
+    expect(signal?.reason).toEqual(new Error('caller stopped'))
   })
 })

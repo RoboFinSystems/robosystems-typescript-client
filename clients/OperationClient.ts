@@ -40,6 +40,7 @@ export class OperationClient {
     tokenProvider?: TokenProvider // consulted on every SSE connect; wins over `token`
     maxRetries?: number
     retryDelay?: number
+    timeout?: number // REST request timeout in milliseconds (default 60s)
   }
   private cleanupIntervalMs = 300000 // 5 minutes
   private cleanupInterval?: ReturnType<typeof setInterval>
@@ -52,6 +53,7 @@ export class OperationClient {
     tokenProvider?: TokenProvider // consulted on every SSE connect; wins over `token`
     maxRetries?: number
     retryDelay?: number
+    timeout?: number // REST request timeout in milliseconds (default 60s)
   }) {
     this.config = config
 
