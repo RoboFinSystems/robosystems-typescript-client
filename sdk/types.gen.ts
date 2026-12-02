@@ -514,6 +514,42 @@ export type AllocationOverrideResponse = {
 };
 
 /**
+ * AlterSubgraphTableOp
+ *
+ * Body for alter-subgraph-table: one property added, dropped or renamed.
+ */
+export type AlterSubgraphTableOp = {
+    /**
+     * Table Name
+     *
+     * The table to change
+     */
+    table_name: string;
+    /**
+     * Action
+     */
+    action: 'add_property' | 'drop_property' | 'rename_property';
+    /**
+     * Property Name
+     *
+     * The property to add, drop or rename
+     */
+    property_name: string;
+    /**
+     * Property Type
+     *
+     * Type of the property to add (add_property only)
+     */
+    property_type?: 'STRING' | 'INT32' | 'INT64' | 'DOUBLE' | 'BOOLEAN' | null;
+    /**
+     * New Property Name
+     *
+     * The new name (rename_property only)
+     */
+    new_property_name?: string | null;
+};
+
+/**
  * AnalyticalStatementFactRow
  *
  * A single fact row from the graph-backed statement analysis.
@@ -4224,6 +4260,58 @@ export type CreateSubgraphImportOp = {
 };
 
 /**
+ * CreateSubgraphNodeTableOp
+ *
+ * Body for create-subgraph-node-table.
+ */
+export type CreateSubgraphNodeTableOp = {
+    /**
+     * Table Name
+     *
+     * The node table
+     */
+    table_name: string;
+    /**
+     * Properties
+     *
+     * Its properties, one marked is_primary_key
+     */
+    properties: Array<SubgraphNodeProperty>;
+};
+
+/**
+ * CreateSubgraphRelationshipTableOp
+ *
+ * Body for create-subgraph-relationship-table.
+ */
+export type CreateSubgraphRelationshipTableOp = {
+    /**
+     * Table Name
+     *
+     * The relationship table
+     */
+    table_name: string;
+    /**
+     * From Node
+     *
+     * Source node table
+     */
+    from_node: string;
+    /**
+     * To Node
+     *
+     * Target node table
+     */
+    to_node: string;
+    /**
+     * Properties
+     *
+     * Optional properties
+     */
+    properties?: Array<SubgraphRelationshipProperty>;
+};
+
+/**
  * CreateSubgraphRequest
  *
  * Request model for creating a subgraph.
@@ -6053,6 +6141,20 @@ export type DownloadQuota = {
      * When the monthly limit resets (UTC)
      */
     resets_at: string;
+};
+
+/**
+ * DropSubgraphTableOp
+ *
+ * Body for drop-subgraph-table.
+ */
+export type DropSubgraphTableOp = {
+    /**
+     * Table Name
+     *
+     * The table to drop
+     */
+    table_name: string;
 };
 
 /**
@@ -22012,6 +22114,52 @@ export type SubgraphLimits = {
 };
 
 /**
+ * SubgraphNodeProperty
+ *
+ * One property of a subgraph node table.
+ */
+export type SubgraphNodeProperty = {
+    /**
+     * Name
+     *
+     * Lowercase letters, numbers and underscores; starts with a letter
+     */
+    name: string;
+    /**
+     * Type
+     *
+     * The property's type
+     */
+    type: 'STRING' | 'INT32' | 'INT64' | 'DOUBLE' | 'BOOLEAN';
+    /**
+     * Is Primary Key
+     *
+     * Mark exactly the property that keys the node
+     */
+    is_primary_key?: boolean;
+};
+
+/**
+ * SubgraphRelationshipProperty
+ *
+ * One property of a subgraph relationship table.
+ */
+export type SubgraphRelationshipProperty = {
+    /**
+     * Name
+     *
+     * Lowercase letters, numbers and underscores; starts with a letter
+     */
+    name: string;
+    /**
+     * Type
+     *
+     * The property's type
+     */
+    type: 'STRING' | 'INT32' | 'INT64' | 'DOUBLE' | 'BOOLEAN';
+};
+
+/**
  * SubgraphResponse
  *
  * Response model for a subgraph.
@@ -31793,6 +31941,262 @@ export type RunSubgraphImportResponses = {
 };
 
 export type RunSubgraphImportResponse = RunSubgraphImportResponses[keyof RunSubgraphImportResponses];
+
+export type CreateSubgraphNodeTableData = {
+    body: CreateSubgraphNodeTableOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/create-subgraph-node-table';
+};
+
+export type CreateSubgraphNodeTableErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type CreateSubgraphNodeTableError = CreateSubgraphNodeTableErrors[keyof CreateSubgraphNodeTableErrors];
+
+export type CreateSubgraphNodeTableResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelope;
+};
+
+export type CreateSubgraphNodeTableResponse = CreateSubgraphNodeTableResponses[keyof CreateSubgraphNodeTableResponses];
+
+export type CreateSubgraphRelationshipTableData = {
+    body: CreateSubgraphRelationshipTableOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/create-subgraph-relationship-table';
+};
+
+export type CreateSubgraphRelationshipTableErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type CreateSubgraphRelationshipTableError = CreateSubgraphRelationshipTableErrors[keyof CreateSubgraphRelationshipTableErrors];
+
+export type CreateSubgraphRelationshipTableResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelope;
+};
+
+export type CreateSubgraphRelationshipTableResponse = CreateSubgraphRelationshipTableResponses[keyof CreateSubgraphRelationshipTableResponses];
+
+export type AlterSubgraphTableData = {
+    body: AlterSubgraphTableOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/alter-subgraph-table';
+};
+
+export type AlterSubgraphTableErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type AlterSubgraphTableError = AlterSubgraphTableErrors[keyof AlterSubgraphTableErrors];
+
+export type AlterSubgraphTableResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelope;
+};
+
+export type AlterSubgraphTableResponse = AlterSubgraphTableResponses[keyof AlterSubgraphTableResponses];
+
+export type DropSubgraphTableData = {
+    body: DropSubgraphTableOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/drop-subgraph-table';
+};
+
+export type DropSubgraphTableErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type DropSubgraphTableError = DropSubgraphTableErrors[keyof DropSubgraphTableErrors];
+
+export type DropSubgraphTableResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelope;
+};
+
+export type DropSubgraphTableResponse = DropSubgraphTableResponses[keyof DropSubgraphTableResponses];
 
 export type ListFilesData = {
     body?: never;
