@@ -4210,6 +4210,20 @@ export type CreateSecurityRequest = {
 };
 
 /**
+ * CreateSubgraphImportOp
+ *
+ * Body for create-subgraph-import (bulk rows into a subgraph's tables).
+ */
+export type CreateSubgraphImportOp = {
+    /**
+     * Tables
+     *
+     * The tables to import into, each already in the subgraph. One Parquet file is uploaded per table.
+     */
+    tables: Array<string>;
+};
+
+/**
  * CreateSubgraphRequest
  *
  * Request model for creating a subgraph.
@@ -20127,6 +20141,26 @@ export type RuleVariableLite = {
 };
 
 /**
+ * RunSubgraphImportOp
+ *
+ * Body for run-subgraph-import (copy the uploaded files into their tables).
+ */
+export type RunSubgraphImportOp = {
+    /**
+     * Import Id
+     *
+     * The import_id create-subgraph-import returned
+     */
+    import_id: string;
+    /**
+     * Tables
+     *
+     * The tables to copy, as named in create-subgraph-import; while a result says `done` is false, the `remaining` it lists.
+     */
+    tables: Array<string>;
+};
+
+/**
  * SSOCompleteRequest
  *
  * SSO completion request model.
@@ -31631,6 +31665,134 @@ export type DeleteFileResponses = {
 };
 
 export type DeleteFileResponse = DeleteFileResponses[keyof DeleteFileResponses];
+
+export type CreateSubgraphImportData = {
+    body: CreateSubgraphImportOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/create-subgraph-import';
+};
+
+export type CreateSubgraphImportErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type CreateSubgraphImportError = CreateSubgraphImportErrors[keyof CreateSubgraphImportErrors];
+
+export type CreateSubgraphImportResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelope;
+};
+
+export type CreateSubgraphImportResponse = CreateSubgraphImportResponses[keyof CreateSubgraphImportResponses];
+
+export type RunSubgraphImportData = {
+    body: RunSubgraphImportOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/run-subgraph-import';
+};
+
+export type RunSubgraphImportErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type RunSubgraphImportError = RunSubgraphImportErrors[keyof RunSubgraphImportErrors];
+
+export type RunSubgraphImportResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelope;
+};
+
+export type RunSubgraphImportResponse = RunSubgraphImportResponses[keyof RunSubgraphImportResponses];
 
 export type ListFilesData = {
     body?: never;
