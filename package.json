@@ -132,7 +132,11 @@
     "node": ">=22.0.0"
   },
   "overrides": {
-    "js-yaml": "^4.3.1"
+    "js-yaml": "^4.3.1",
+    "cross-spawn": "^7.1.2",
+    "graphql-config": {
+      "minimatch": "^11.0.8"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
