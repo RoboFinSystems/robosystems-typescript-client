@@ -3412,7 +3412,7 @@ export type CreateEntityRequest = {
     /**
      * Industry
      *
-     * Industry, as an id from the industry classification (the `industries` GraphQL field), at any level: `technology`, `health-care/biotechnology`, `technology/software/application/payroll-and-hcm`. An unknown value is refused with the closest ids.
+     * Industry, as an id from the industry classification (`list-industries` over MCP, the `industries` GraphQL field), at any level: `technology`, `health-care/biotechnology`, `technology/software/application/payroll-and-hcm`. An unknown value is refused with the closest ids.
      */
     industry?: string | null;
     /**
@@ -23538,7 +23538,7 @@ export type UpdateEntityRequest = {
     /**
      * Industry
      *
-     * Industry, as an id from the industry classification (the `industries` GraphQL field), at any level: `technology`, `health-care/biotechnology`, `technology/software/application/payroll-and-hcm`. An unknown value is refused with the closest ids.
+     * Industry, as an id from the industry classification (`list-industries` over MCP, the `industries` GraphQL field), at any level: `technology`, `health-care/biotechnology`, `technology/software/application/payroll-and-hcm`. An unknown value is refused with the closest ids.
      */
     industry?: string | null;
     /**
