@@ -9325,6 +9325,18 @@ export type IngestReportRequest = {
      */
     require_source?: boolean;
     /**
+     * Check Breakdowns
+     *
+     * Also check every total against its terms within each breakdown, column by column. For a report stated in columns, such as a government's statements. A filing's breakdowns often carry a total whose terms are elsewhere, so leave it off for one.
+     */
+    check_breakdowns?: boolean;
+    /**
+     * Sum Member Axes
+     *
+     * Axis qnames whose members add up: each member is checked against the members beneath it (a total column against its parts), and a value with no name on a typed axis against the values that have one.
+     */
+    sum_member_axes?: Array<string>;
+    /**
      * Dry Run
      *
      * Check the report and say what would load, without writing anything.
@@ -9393,15 +9405,27 @@ export type IngestReportResponse = {
      */
     balance_checked: boolean;
     /**
+     * Members Checked
+     *
+     * Members compared with the members beneath them, when `sum_member_axes` asked for it; all agreed.
+     */
+    members_checked?: number;
+    /**
      * Concepts Added
      *
      * Concepts the graph did not have, added to its received-reports vocabulary.
      */
     concepts_added?: Array<string>;
     /**
+     * Breakdown Fact Count
+     *
+     * Of `fact_count`, the values that belong to a breakdown: a member of an axis (a fund, a segment, governmental activities) or a name on a typed one. In the graph each is a fact with `has_dimensions` true and its `Dimension` nodes; the totals are the facts with it false.
+     */
+    breakdown_fact_count?: number;
+    /**
      * Dimensional Facts Not Loaded
      *
-     * Values broken out by a dimension. They stay in the stored file; the graph holds the report's totals.
+     * Breakdown values left in the stored file and not loaded: one reported as nil, or a second statement of a value already loaded.
      */
     dimensional_facts_not_loaded?: number;
     /**
@@ -19490,6 +19514,22 @@ export type ReportFactRow = {
      * Where the value was read from: the document, then `#page=3` for a PDF or `#sheet=BS&cell=B10` for a workbook, with `&label=` and the line's wording when useful. Kept on the fact.
      */
     source?: string | null;
+    /**
+     * Dims
+     *
+     * For a value that belongs to a column or a breakdown: axis qname to member qname (a fund, governmental activities, a segment). Declare both in `concepts` as `abstract`. A value with no entry is a total.
+     */
+    dims?: {
+        [key: string]: string;
+    };
+    /**
+     * Typed Dims
+     *
+     * The same for a breakdown the reporter names itself: axis qname to a name (a function, a named fund).
+     */
+    typed_dims?: {
+        [key: string]: string;
+    };
 };
 
 /**
@@ -19785,6 +19825,44 @@ export type ReportSectionRow = {
      * The lines, in order. With `layout: library` these are only the lines the library cannot place, or places differently than the document: a concept of the firm's own, each with the `parent` it sits under (a line of the statement that has a value) and its `weight`. A line given here replaces the library's placement of that concept.
      */
     lines?: Array<ReportLineRow>;
+    /**
+     * Sums
+     *
+     * Totals to check that the lines do not nest, one row per term: a total whose terms sit elsewhere on the page.
+     */
+    sums?: Array<ReportSumRow>;
+};
+
+/**
+ * ReportSumRow
+ *
+ * One term of a total the lines do not nest.
+ */
+export type ReportSumRow = {
+    /**
+     * Total
+     *
+     * The total's concept qname.
+     */
+    total: string;
+    /**
+     * Term
+     *
+     * A concept that adds into it.
+     */
+    term: string;
+    /**
+     * Weight
+     *
+     * `1` adds, `-1` subtracts.
+     */
+    weight?: number;
+    /**
+     * Group
+     *
+     * A name for a second way of reaching the same total, checked on its own: net position as assets less liabilities, beside net position as its components.
+     */
+    group?: string | null;
 };
 
 /**
