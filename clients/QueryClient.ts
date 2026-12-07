@@ -163,9 +163,9 @@ export class QueryClient {
 
       const raw = response.response
       const contentType = raw?.headers.get('content-type') || ''
-      if (contentType.includes('application/x-ndjson')) {
+      if (raw && contentType.includes('application/x-ndjson')) {
         yield* readNDJSON(raw, bounded)
-      } else if (contentType.includes('application/json')) {
+      } else if (raw && contentType.includes('application/json')) {
         const result = await this.readResult(await bounded(raw.json()), graphId, options)
         yield {
           rows: result.data,
