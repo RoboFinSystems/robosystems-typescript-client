@@ -30804,6 +30804,262 @@ export type RecallMemoryResponses = {
 
 export type RecallMemoryResponse = RecallMemoryResponses[keyof RecallMemoryResponses];
 
+export type UpdateGraphMetadataData = {
+    body: UpdateGraphMetadataOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/update-graph-metadata';
+};
+
+export type UpdateGraphMetadataErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type UpdateGraphMetadataError = UpdateGraphMetadataErrors[keyof UpdateGraphMetadataErrors];
+
+export type UpdateGraphMetadataResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopeGraphMetadataResult;
+};
+
+export type UpdateGraphMetadataResponse = UpdateGraphMetadataResponses[keyof UpdateGraphMetadataResponses];
+
+export type ChangeTierData = {
+    body: ChangeTierOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/change-tier';
+};
+
+export type ChangeTierErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type ChangeTierError = ChangeTierErrors[keyof ChangeTierErrors];
+
+export type ChangeTierResponses = {
+    /**
+     * Successful Response
+     */
+    202: OperationEnvelope;
+};
+
+export type ChangeTierResponse = ChangeTierResponses[keyof ChangeTierResponses];
+
+export type MaterializeData = {
+    body: MaterializeOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/materialize';
+};
+
+export type MaterializeErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type MaterializeError = MaterializeErrors[keyof MaterializeErrors];
+
+export type MaterializeResponses = {
+    /**
+     * Successful Response
+     */
+    202: OperationEnvelope;
+};
+
+export type MaterializeResponse = MaterializeResponses[keyof MaterializeResponses];
+
+export type CreateBackupData = {
+    body: BackupCreateRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/create-backup';
+};
+
+export type CreateBackupErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type CreateBackupError = CreateBackupErrors[keyof CreateBackupErrors];
+
+export type CreateBackupResponses = {
+    /**
+     * Successful Response
+     */
+    202: OperationEnvelope;
+};
+
+export type CreateBackupResponse = CreateBackupResponses[keyof CreateBackupResponses];
+
 export type CreateSubgraphData = {
     body: CreateSubgraphRequest;
     headers?: {
@@ -30996,262 +31252,6 @@ export type DeleteGraphResponses = {
 
 export type DeleteGraphResponse = DeleteGraphResponses[keyof DeleteGraphResponses];
 
-export type CreateBackupData = {
-    body: BackupCreateRequest;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/v1/graphs/{graph_id}/operations/create-backup';
-};
-
-export type CreateBackupErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type CreateBackupError = CreateBackupErrors[keyof CreateBackupErrors];
-
-export type CreateBackupResponses = {
-    /**
-     * Successful Response
-     */
-    202: OperationEnvelope;
-};
-
-export type CreateBackupResponse = CreateBackupResponses[keyof CreateBackupResponses];
-
-export type ChangeTierData = {
-    body: ChangeTierOp;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/v1/graphs/{graph_id}/operations/change-tier';
-};
-
-export type ChangeTierErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type ChangeTierError = ChangeTierErrors[keyof ChangeTierErrors];
-
-export type ChangeTierResponses = {
-    /**
-     * Successful Response
-     */
-    202: OperationEnvelope;
-};
-
-export type ChangeTierResponse = ChangeTierResponses[keyof ChangeTierResponses];
-
-export type UpdateGraphMetadataData = {
-    body: UpdateGraphMetadataOp;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/v1/graphs/{graph_id}/operations/update-graph-metadata';
-};
-
-export type UpdateGraphMetadataErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type UpdateGraphMetadataError = UpdateGraphMetadataErrors[keyof UpdateGraphMetadataErrors];
-
-export type UpdateGraphMetadataResponses = {
-    /**
-     * Successful Response
-     */
-    200: OperationEnvelopeGraphMetadataResult;
-};
-
-export type UpdateGraphMetadataResponse = UpdateGraphMetadataResponses[keyof UpdateGraphMetadataResponses];
-
-export type MaterializeData = {
-    body: MaterializeOp;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/v1/graphs/{graph_id}/operations/materialize';
-};
-
-export type MaterializeErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type MaterializeError = MaterializeErrors[keyof MaterializeErrors];
-
-export type MaterializeResponses = {
-    /**
-     * Successful Response
-     */
-    202: OperationEnvelope;
-};
-
-export type MaterializeResponse = MaterializeResponses[keyof MaterializeResponses];
-
 export type RememberData = {
     body: RememberOp;
     headers?: {
@@ -31315,70 +31315,6 @@ export type RememberResponses = {
 };
 
 export type RememberResponse = RememberResponses[keyof RememberResponses];
-
-export type ForgetData = {
-    body: ForgetOp;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/v1/graphs/{graph_id}/operations/forget';
-};
-
-export type ForgetErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type ForgetError = ForgetErrors[keyof ForgetErrors];
-
-export type ForgetResponses = {
-    /**
-     * Successful Response
-     */
-    200: OperationEnvelope;
-};
-
-export type ForgetResponse = ForgetResponses[keyof ForgetResponses];
 
 export type UpdateMemoryData = {
     body: UpdateMemoryOp;
@@ -31444,6 +31380,70 @@ export type UpdateMemoryResponses = {
 
 export type UpdateMemoryResponse = UpdateMemoryResponses[keyof UpdateMemoryResponses];
 
+export type ForgetData = {
+    body: ForgetOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/forget';
+};
+
+export type ForgetErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type ForgetError = ForgetErrors[keyof ForgetErrors];
+
+export type ForgetResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelope;
+};
+
+export type ForgetResponse = ForgetResponses[keyof ForgetResponses];
+
 export type IndexDocumentData = {
     body: IndexDocumentOp;
     headers?: {
@@ -31507,70 +31507,6 @@ export type IndexDocumentResponses = {
 };
 
 export type IndexDocumentResponse = IndexDocumentResponses[keyof IndexDocumentResponses];
-
-export type DeleteDocumentData = {
-    body: DeleteDocumentOp;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/v1/graphs/{graph_id}/operations/delete-document';
-};
-
-export type DeleteDocumentErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type DeleteDocumentError = DeleteDocumentErrors[keyof DeleteDocumentErrors];
-
-export type DeleteDocumentResponses = {
-    /**
-     * Successful Response
-     */
-    200: OperationEnvelope;
-};
-
-export type DeleteDocumentResponse = DeleteDocumentResponses[keyof DeleteDocumentResponses];
 
 export type CreateDocumentUploadData = {
     body: CreateDocumentUploadOp;
@@ -31699,6 +31635,70 @@ export type CompleteDocumentUploadResponses = {
 };
 
 export type CompleteDocumentUploadResponse = CompleteDocumentUploadResponses[keyof CompleteDocumentUploadResponses];
+
+export type DeleteDocumentData = {
+    body: DeleteDocumentOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/delete-document';
+};
+
+export type DeleteDocumentErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type DeleteDocumentError = DeleteDocumentErrors[keyof DeleteDocumentErrors];
+
+export type DeleteDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelope;
+};
+
+export type DeleteDocumentResponse = DeleteDocumentResponses[keyof DeleteDocumentResponses];
 
 export type CreateFileUploadData = {
     body: FileUploadRequest;
@@ -31891,134 +31891,6 @@ export type DeleteFileResponses = {
 };
 
 export type DeleteFileResponse = DeleteFileResponses[keyof DeleteFileResponses];
-
-export type CreateSubgraphImportData = {
-    body: CreateSubgraphImportOp;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/v1/graphs/{graph_id}/operations/create-subgraph-import';
-};
-
-export type CreateSubgraphImportErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type CreateSubgraphImportError = CreateSubgraphImportErrors[keyof CreateSubgraphImportErrors];
-
-export type CreateSubgraphImportResponses = {
-    /**
-     * Successful Response
-     */
-    200: OperationEnvelope;
-};
-
-export type CreateSubgraphImportResponse = CreateSubgraphImportResponses[keyof CreateSubgraphImportResponses];
-
-export type RunSubgraphImportData = {
-    body: RunSubgraphImportOp;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/v1/graphs/{graph_id}/operations/run-subgraph-import';
-};
-
-export type RunSubgraphImportErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type RunSubgraphImportError = RunSubgraphImportErrors[keyof RunSubgraphImportErrors];
-
-export type RunSubgraphImportResponses = {
-    /**
-     * Successful Response
-     */
-    200: OperationEnvelope;
-};
-
-export type RunSubgraphImportResponse = RunSubgraphImportResponses[keyof RunSubgraphImportResponses];
 
 export type CreateSubgraphNodeTableData = {
     body: CreateSubgraphNodeTableOp;
@@ -32275,6 +32147,134 @@ export type DropSubgraphTableResponses = {
 };
 
 export type DropSubgraphTableResponse = DropSubgraphTableResponses[keyof DropSubgraphTableResponses];
+
+export type CreateSubgraphImportData = {
+    body: CreateSubgraphImportOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/create-subgraph-import';
+};
+
+export type CreateSubgraphImportErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type CreateSubgraphImportError = CreateSubgraphImportErrors[keyof CreateSubgraphImportErrors];
+
+export type CreateSubgraphImportResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelope;
+};
+
+export type CreateSubgraphImportResponse = CreateSubgraphImportResponses[keyof CreateSubgraphImportResponses];
+
+export type RunSubgraphImportData = {
+    body: RunSubgraphImportOp;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/v1/graphs/{graph_id}/operations/run-subgraph-import';
+};
+
+export type RunSubgraphImportErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type RunSubgraphImportError = RunSubgraphImportErrors[keyof RunSubgraphImportErrors];
+
+export type RunSubgraphImportResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelope;
+};
+
+export type RunSubgraphImportResponse = RunSubgraphImportResponses[keyof RunSubgraphImportResponses];
 
 export type ListFilesData = {
     body?: never;
@@ -35502,6 +35502,70 @@ export type AcceptSuggestionsResponses = {
 
 export type AcceptSuggestionsResponse2 = AcceptSuggestionsResponses[keyof AcceptSuggestionsResponses];
 
+export type PreviewEventBlockData = {
+    body: CreateEventBlockRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboledger/{graph_id}/operations/preview-event-block';
+};
+
+export type PreviewEventBlockErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type PreviewEventBlockError = PreviewEventBlockErrors[keyof PreviewEventBlockErrors];
+
+export type PreviewEventBlockResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopePreviewEventBlockResponse;
+};
+
+export type PreviewEventBlockResponse2 = PreviewEventBlockResponses[keyof PreviewEventBlockResponses];
+
 export type CreateEventBlockData = {
     body: CreateEventBlockRequest;
     headers?: {
@@ -35822,8 +35886,8 @@ export type UpdateEventHandlerResponses = {
 
 export type UpdateEventHandlerResponse = UpdateEventHandlerResponses[keyof UpdateEventHandlerResponses];
 
-export type PreviewEventBlockData = {
-    body: CreateEventBlockRequest;
+export type RecordOpeningBalanceData = {
+    body: RecordOpeningBalanceRequest;
     headers?: {
         /**
          * Idempotency-Key
@@ -35837,10 +35901,10 @@ export type PreviewEventBlockData = {
         graph_id: string;
     };
     query?: never;
-    url: '/extensions/roboledger/{graph_id}/operations/preview-event-block';
+    url: '/extensions/roboledger/{graph_id}/operations/record-opening-balance';
 };
 
-export type PreviewEventBlockErrors = {
+export type RecordOpeningBalanceErrors = {
     /**
      * Invalid request
      */
@@ -35875,16 +35939,144 @@ export type PreviewEventBlockErrors = {
     500: ErrorResponse;
 };
 
-export type PreviewEventBlockError = PreviewEventBlockErrors[keyof PreviewEventBlockErrors];
+export type RecordOpeningBalanceError = RecordOpeningBalanceErrors[keyof RecordOpeningBalanceErrors];
 
-export type PreviewEventBlockResponses = {
+export type RecordOpeningBalanceResponses = {
     /**
      * Successful Response
      */
-    200: OperationEnvelopePreviewEventBlockResponse;
+    200: OperationEnvelopeJournalEntryResponse;
 };
 
-export type PreviewEventBlockResponse2 = PreviewEventBlockResponses[keyof PreviewEventBlockResponses];
+export type RecordOpeningBalanceResponse = RecordOpeningBalanceResponses[keyof RecordOpeningBalanceResponses];
+
+export type UpdateJournalEntryData = {
+    body: UpdateJournalEntryRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboledger/{graph_id}/operations/update-journal-entry';
+};
+
+export type UpdateJournalEntryErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type UpdateJournalEntryError = UpdateJournalEntryErrors[keyof UpdateJournalEntryErrors];
+
+export type UpdateJournalEntryResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopeJournalEntryResponse;
+};
+
+export type UpdateJournalEntryResponse = UpdateJournalEntryResponses[keyof UpdateJournalEntryResponses];
+
+export type DeleteJournalEntryData = {
+    body: DeleteJournalEntryRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboledger/{graph_id}/operations/delete-journal-entry';
+};
+
+export type DeleteJournalEntryErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type DeleteJournalEntryError = DeleteJournalEntryErrors[keyof DeleteJournalEntryErrors];
+
+export type DeleteJournalEntryResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopeDeleteResult;
+};
+
+export type DeleteJournalEntryResponse = DeleteJournalEntryResponses[keyof DeleteJournalEntryResponses];
 
 export type PreviewReconcilingItemData = {
     body: PreviewReconcilingItemRequest;
@@ -36078,70 +36270,6 @@ export type PreviewReconciliationsResponses = {
 
 export type PreviewReconciliationsResponse = PreviewReconciliationsResponses[keyof PreviewReconciliationsResponses];
 
-export type RefreshReconciliationsData = {
-    body: RefreshReconciliationsRequest;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/extensions/roboledger/{graph_id}/operations/refresh-reconciliations';
-};
-
-export type RefreshReconciliationsErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type RefreshReconciliationsError = RefreshReconciliationsErrors[keyof RefreshReconciliationsErrors];
-
-export type RefreshReconciliationsResponses = {
-    /**
-     * Successful Response
-     */
-    200: OperationEnvelopeReconciliationListResponse;
-};
-
-export type RefreshReconciliationsResponse = RefreshReconciliationsResponses[keyof RefreshReconciliationsResponses];
-
 export type RecordStatementBalanceData = {
     body: RecordStatementBalanceRequest;
     headers?: {
@@ -36205,6 +36333,70 @@ export type RecordStatementBalanceResponses = {
 };
 
 export type RecordStatementBalanceResponse = RecordStatementBalanceResponses[keyof RecordStatementBalanceResponses];
+
+export type RefreshReconciliationsData = {
+    body: RefreshReconciliationsRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboledger/{graph_id}/operations/refresh-reconciliations';
+};
+
+export type RefreshReconciliationsErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type RefreshReconciliationsError = RefreshReconciliationsErrors[keyof RefreshReconciliationsErrors];
+
+export type RefreshReconciliationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopeReconciliationListResponse;
+};
+
+export type RefreshReconciliationsResponse = RefreshReconciliationsResponses[keyof RefreshReconciliationsResponses];
 
 export type SetReconciliationPolicyData = {
     body: SetReconciliationPolicyRequest;
@@ -36333,198 +36525,6 @@ export type SignOffReconciliationResponses = {
 };
 
 export type SignOffReconciliationResponse = SignOffReconciliationResponses[keyof SignOffReconciliationResponses];
-
-export type RecordOpeningBalanceData = {
-    body: RecordOpeningBalanceRequest;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/extensions/roboledger/{graph_id}/operations/record-opening-balance';
-};
-
-export type RecordOpeningBalanceErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type RecordOpeningBalanceError = RecordOpeningBalanceErrors[keyof RecordOpeningBalanceErrors];
-
-export type RecordOpeningBalanceResponses = {
-    /**
-     * Successful Response
-     */
-    200: OperationEnvelopeJournalEntryResponse;
-};
-
-export type RecordOpeningBalanceResponse = RecordOpeningBalanceResponses[keyof RecordOpeningBalanceResponses];
-
-export type ProposeConsolidationEntriesData = {
-    body: ProposeConsolidationEntriesRequest;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/extensions/roboledger/{graph_id}/operations/propose-consolidation-entries';
-};
-
-export type ProposeConsolidationEntriesErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type ProposeConsolidationEntriesError = ProposeConsolidationEntriesErrors[keyof ProposeConsolidationEntriesErrors];
-
-export type ProposeConsolidationEntriesResponses = {
-    /**
-     * Successful Response
-     */
-    200: OperationEnvelopeProposeConsolidationEntriesResponse;
-};
-
-export type ProposeConsolidationEntriesResponse2 = ProposeConsolidationEntriesResponses[keyof ProposeConsolidationEntriesResponses];
-
-export type SetAllocationOverrideData = {
-    body: SetAllocationOverrideRequest;
-    headers?: {
-        /**
-         * Idempotency-Key
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Graph Id
-         */
-        graph_id: string;
-    };
-    query?: never;
-    url: '/extensions/roboledger/{graph_id}/operations/set-allocation-override';
-};
-
-export type SetAllocationOverrideErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: ErrorResponse;
-    /**
-     * Access denied
-     */
-    403: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * Idempotency-Key conflict — key reused with different body
-     */
-    409: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ErrorResponse;
-    /**
-     * Rate limit exceeded
-     */
-    429: ErrorResponse;
-    /**
-     * Internal server error
-     */
-    500: ErrorResponse;
-};
-
-export type SetAllocationOverrideError = SetAllocationOverrideErrors[keyof SetAllocationOverrideErrors];
-
-export type SetAllocationOverrideResponses = {
-    /**
-     * Successful Response
-     */
-    200: OperationEnvelopeAllocationOverrideResponse;
-};
-
-export type SetAllocationOverrideResponse = SetAllocationOverrideResponses[keyof SetAllocationOverrideResponses];
 
 export type RecordAcquisitionData = {
     body: RecordAcquisitionRequest;
@@ -36718,8 +36718,8 @@ export type RecordDeconsolidationResponses = {
 
 export type RecordDeconsolidationResponse = RecordDeconsolidationResponses[keyof RecordDeconsolidationResponses];
 
-export type UpdateJournalEntryData = {
-    body: UpdateJournalEntryRequest;
+export type SetAllocationOverrideData = {
+    body: SetAllocationOverrideRequest;
     headers?: {
         /**
          * Idempotency-Key
@@ -36733,10 +36733,10 @@ export type UpdateJournalEntryData = {
         graph_id: string;
     };
     query?: never;
-    url: '/extensions/roboledger/{graph_id}/operations/update-journal-entry';
+    url: '/extensions/roboledger/{graph_id}/operations/set-allocation-override';
 };
 
-export type UpdateJournalEntryErrors = {
+export type SetAllocationOverrideErrors = {
     /**
      * Invalid request
      */
@@ -36771,19 +36771,19 @@ export type UpdateJournalEntryErrors = {
     500: ErrorResponse;
 };
 
-export type UpdateJournalEntryError = UpdateJournalEntryErrors[keyof UpdateJournalEntryErrors];
+export type SetAllocationOverrideError = SetAllocationOverrideErrors[keyof SetAllocationOverrideErrors];
 
-export type UpdateJournalEntryResponses = {
+export type SetAllocationOverrideResponses = {
     /**
      * Successful Response
      */
-    200: OperationEnvelopeJournalEntryResponse;
+    200: OperationEnvelopeAllocationOverrideResponse;
 };
 
-export type UpdateJournalEntryResponse = UpdateJournalEntryResponses[keyof UpdateJournalEntryResponses];
+export type SetAllocationOverrideResponse = SetAllocationOverrideResponses[keyof SetAllocationOverrideResponses];
 
-export type DeleteJournalEntryData = {
-    body: DeleteJournalEntryRequest;
+export type ProposeConsolidationEntriesData = {
+    body: ProposeConsolidationEntriesRequest;
     headers?: {
         /**
          * Idempotency-Key
@@ -36797,10 +36797,10 @@ export type DeleteJournalEntryData = {
         graph_id: string;
     };
     query?: never;
-    url: '/extensions/roboledger/{graph_id}/operations/delete-journal-entry';
+    url: '/extensions/roboledger/{graph_id}/operations/propose-consolidation-entries';
 };
 
-export type DeleteJournalEntryErrors = {
+export type ProposeConsolidationEntriesErrors = {
     /**
      * Invalid request
      */
@@ -36835,16 +36835,16 @@ export type DeleteJournalEntryErrors = {
     500: ErrorResponse;
 };
 
-export type DeleteJournalEntryError = DeleteJournalEntryErrors[keyof DeleteJournalEntryErrors];
+export type ProposeConsolidationEntriesError = ProposeConsolidationEntriesErrors[keyof ProposeConsolidationEntriesErrors];
 
-export type DeleteJournalEntryResponses = {
+export type ProposeConsolidationEntriesResponses = {
     /**
      * Successful Response
      */
-    200: OperationEnvelopeDeleteResult;
+    200: OperationEnvelopeProposeConsolidationEntriesResponse;
 };
 
-export type DeleteJournalEntryResponse = DeleteJournalEntryResponses[keyof DeleteJournalEntryResponses];
+export type ProposeConsolidationEntriesResponse2 = ProposeConsolidationEntriesResponses[keyof ProposeConsolidationEntriesResponses];
 
 export type SetCloseTargetData = {
     body: SetCloseTargetOperation;

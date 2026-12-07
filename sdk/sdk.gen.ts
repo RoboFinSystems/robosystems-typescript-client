@@ -1209,6 +1209,74 @@ export const recallMemory = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
+ * Update Graph Metadata
+ *
+ * Edit the graph's platform-level label: display name, description, and tags. Partial — only supplied (non-null) fields change; pass `""` to clear the description and `[]` to clear the tags. Requires admin on the graph. This is not the entity name that appears on financial statements — change that through the roboledger `update-entity` operation.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const updateGraphMetadata = <ThrowOnError extends boolean = false>(options: Options<UpdateGraphMetadataData, ThrowOnError>): RequestResult<UpdateGraphMetadataResponses, UpdateGraphMetadataErrors, ThrowOnError> => (options.client ?? client).post<UpdateGraphMetadataResponses, UpdateGraphMetadataErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/v1/graphs/{graph_id}/operations/update-graph-metadata',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Change Tier
+ *
+ * Async EBS migration (3-5 min). Valid tiers: `ladybug-standard`, `ladybug-large`, `ladybug-xlarge`.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const changeTier = <ThrowOnError extends boolean = false>(options: Options<ChangeTierData, ThrowOnError>): RequestResult<ChangeTierResponses, ChangeTierErrors, ThrowOnError> => (options.client ?? client).post<ChangeTierResponses, ChangeTierErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/v1/graphs/{graph_id}/operations/change-tier',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Materialize Graph
+ *
+ * Rebuilds LadybugDB from staging tables (file uploads) or extensions OLTP data. Set `dry_run=true` to preview without changes.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const materialize = <ThrowOnError extends boolean = false>(options: Options<MaterializeData, ThrowOnError>): RequestResult<MaterializeResponses, MaterializeErrors, ThrowOnError> => (options.client ?? client).post<MaterializeResponses, MaterializeErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/v1/graphs/{graph_id}/operations/materialize',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Create Backup
+ *
+ * Not allowed on shared repositories. Only `full_dump` format supported. Retention capped at tier maximum. Monitor progress via SSE at `/v1/operations/{operation_id}/stream`.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const createBackup = <ThrowOnError extends boolean = false>(options: Options<CreateBackupData, ThrowOnError>): RequestResult<CreateBackupResponses, CreateBackupErrors, ThrowOnError> => (options.client ?? client).post<CreateBackupResponses, CreateBackupErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/v1/graphs/{graph_id}/operations/create-backup',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Create Subgraph
  *
  * Set `fork_parent=true` to clone parent graph data into the new subgraph (async, returns a pending `OperationEnvelope`). Without `fork_parent`, creates an empty subgraph synchronously.
@@ -1260,74 +1328,6 @@ export const deleteGraph = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
- * Create Backup
- *
- * Not allowed on shared repositories. Only `full_dump` format supported. Retention capped at tier maximum. Monitor progress via SSE at `/v1/operations/{operation_id}/stream`.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const createBackup = <ThrowOnError extends boolean = false>(options: Options<CreateBackupData, ThrowOnError>): RequestResult<CreateBackupResponses, CreateBackupErrors, ThrowOnError> => (options.client ?? client).post<CreateBackupResponses, CreateBackupErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/v1/graphs/{graph_id}/operations/create-backup',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Change Tier
- *
- * Async EBS migration (3-5 min). Valid tiers: `ladybug-standard`, `ladybug-large`, `ladybug-xlarge`.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const changeTier = <ThrowOnError extends boolean = false>(options: Options<ChangeTierData, ThrowOnError>): RequestResult<ChangeTierResponses, ChangeTierErrors, ThrowOnError> => (options.client ?? client).post<ChangeTierResponses, ChangeTierErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/v1/graphs/{graph_id}/operations/change-tier',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Update Graph Metadata
- *
- * Edit the graph's platform-level label: display name, description, and tags. Partial — only supplied (non-null) fields change; pass `""` to clear the description and `[]` to clear the tags. Requires admin on the graph. This is not the entity name that appears on financial statements — change that through the roboledger `update-entity` operation.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const updateGraphMetadata = <ThrowOnError extends boolean = false>(options: Options<UpdateGraphMetadataData, ThrowOnError>): RequestResult<UpdateGraphMetadataResponses, UpdateGraphMetadataErrors, ThrowOnError> => (options.client ?? client).post<UpdateGraphMetadataResponses, UpdateGraphMetadataErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/v1/graphs/{graph_id}/operations/update-graph-metadata',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Materialize Graph
- *
- * Rebuilds LadybugDB from staging tables (file uploads) or extensions OLTP data. Set `dry_run=true` to preview without changes.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const materialize = <ThrowOnError extends boolean = false>(options: Options<MaterializeData, ThrowOnError>): RequestResult<MaterializeResponses, MaterializeErrors, ThrowOnError> => (options.client ?? client).post<MaterializeResponses, MaterializeErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/v1/graphs/{graph_id}/operations/materialize',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * Store a Semantic Memory
  *
  * Store a semantic memory in the graph's per-graph memory store. The text is embedded locally; recall it later via `POST /memory/recall`.
@@ -1337,23 +1337,6 @@ export const materialize = <ThrowOnError extends boolean = false>(options: Optio
 export const remember = <ThrowOnError extends boolean = false>(options: Options<RememberData, ThrowOnError>): RequestResult<RememberResponses, RememberErrors, ThrowOnError> => (options.client ?? client).post<RememberResponses, RememberErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
     url: '/v1/graphs/{graph_id}/operations/remember',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Delete a Semantic Memory
- *
- * Delete a semantic memory by its server-generated id.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const forget = <ThrowOnError extends boolean = false>(options: Options<ForgetData, ThrowOnError>): RequestResult<ForgetResponses, ForgetErrors, ThrowOnError> => (options.client ?? client).post<ForgetResponses, ForgetErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/v1/graphs/{graph_id}/operations/forget',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -1379,6 +1362,23 @@ export const updateMemory = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
+ * Delete a Semantic Memory
+ *
+ * Delete a semantic memory by its server-generated id.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const forget = <ThrowOnError extends boolean = false>(options: Options<ForgetData, ThrowOnError>): RequestResult<ForgetResponses, ForgetErrors, ThrowOnError> => (options.client ?? client).post<ForgetResponses, ForgetErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/v1/graphs/{graph_id}/operations/forget',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Index a Document
  *
  * Create a document (omit `document_id`) or update one (provide it). Stored in PostgreSQL, synced to OpenSearch for search.
@@ -1388,23 +1388,6 @@ export const updateMemory = <ThrowOnError extends boolean = false>(options: Opti
 export const indexDocument = <ThrowOnError extends boolean = false>(options: Options<IndexDocumentData, ThrowOnError>): RequestResult<IndexDocumentResponses, IndexDocumentErrors, ThrowOnError> => (options.client ?? client).post<IndexDocumentResponses, IndexDocumentErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
     url: '/v1/graphs/{graph_id}/operations/index-document',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Delete a Document
- *
- * Delete a document from PostgreSQL and OpenSearch by id.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const deleteDocument = <ThrowOnError extends boolean = false>(options: Options<DeleteDocumentData, ThrowOnError>): RequestResult<DeleteDocumentResponses, DeleteDocumentErrors, ThrowOnError> => (options.client ?? client).post<DeleteDocumentResponses, DeleteDocumentErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/v1/graphs/{graph_id}/operations/delete-document',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -1439,6 +1422,23 @@ export const createDocumentUpload = <ThrowOnError extends boolean = false>(optio
 export const completeDocumentUpload = <ThrowOnError extends boolean = false>(options: Options<CompleteDocumentUploadData, ThrowOnError>): RequestResult<CompleteDocumentUploadResponses, CompleteDocumentUploadErrors, ThrowOnError> => (options.client ?? client).post<CompleteDocumentUploadResponses, CompleteDocumentUploadErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
     url: '/v1/graphs/{graph_id}/operations/complete-document-upload',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a Document
+ *
+ * Delete a document from PostgreSQL and OpenSearch by id.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const deleteDocument = <ThrowOnError extends boolean = false>(options: Options<DeleteDocumentData, ThrowOnError>): RequestResult<DeleteDocumentResponses, DeleteDocumentErrors, ThrowOnError> => (options.client ?? client).post<DeleteDocumentResponses, DeleteDocumentErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/v1/graphs/{graph_id}/operations/delete-document',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -1490,40 +1490,6 @@ export const ingestFile = <ThrowOnError extends boolean = false>(options: Option
 export const deleteFile = <ThrowOnError extends boolean = false>(options: Options<DeleteFileData, ThrowOnError>): RequestResult<DeleteFileResponses, DeleteFileErrors, ThrowOnError> => (options.client ?? client).post<DeleteFileResponses, DeleteFileErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
     url: '/v1/graphs/{graph_id}/operations/delete-file',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Start a Subgraph Import
- *
- * Subgraphs only: refused with 403 on a main graph, which loads through `create-file-upload` and `ingest-file`. Starts a bulk load of rows into the subgraph's own tables: one presigned Parquet upload per table, under one `import_id`. PUT each file with the returned `content_type`, then call `POST /operations/run-subgraph-import`. A node table's file carries `identifier` and its properties; a relationship table's carries `from` and `to` (the two nodes' identifiers), then its properties. Every table named must already exist in the subgraph.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const createSubgraphImport = <ThrowOnError extends boolean = false>(options: Options<CreateSubgraphImportData, ThrowOnError>): RequestResult<CreateSubgraphImportResponses, CreateSubgraphImportErrors, ThrowOnError> => (options.client ?? client).post<CreateSubgraphImportResponses, CreateSubgraphImportErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/v1/graphs/{graph_id}/operations/create-subgraph-import',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Run a Subgraph Import
- *
- * Subgraphs only: refused with 403 on a main graph. Appends each file uploaded for a `create-subgraph-import` to its table in the subgraph, node tables before relationship tables. Rows are added, never replaced: a node whose key is already present is skipped, and so is a relationship between two nodes that already have one in that table, so repeating a table is safe. Each table's result has a `status` (`imported`, `not_uploaded`, `no_such_table` or `failed`) and `rows_ingested`, plus `values_nulled` and a `warning` when values could not be read as their column's type and were stored as empty. The call stops between tables after about 20 seconds; while `done` is false, call again with `tables` set to `remaining`. Returns 409 while another import or materialization of the subgraph is running.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const runSubgraphImport = <ThrowOnError extends boolean = false>(options: Options<RunSubgraphImportData, ThrowOnError>): RequestResult<RunSubgraphImportResponses, RunSubgraphImportErrors, ThrowOnError> => (options.client ?? client).post<RunSubgraphImportResponses, RunSubgraphImportErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/v1/graphs/{graph_id}/operations/run-subgraph-import',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -1592,6 +1558,40 @@ export const alterSubgraphTable = <ThrowOnError extends boolean = false>(options
 export const dropSubgraphTable = <ThrowOnError extends boolean = false>(options: Options<DropSubgraphTableData, ThrowOnError>): RequestResult<DropSubgraphTableResponses, DropSubgraphTableErrors, ThrowOnError> => (options.client ?? client).post<DropSubgraphTableResponses, DropSubgraphTableErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
     url: '/v1/graphs/{graph_id}/operations/drop-subgraph-table',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Start a Subgraph Import
+ *
+ * Subgraphs only: refused with 403 on a main graph, which loads through `create-file-upload` and `ingest-file`. Starts a bulk load of rows into the subgraph's own tables: one presigned Parquet upload per table, under one `import_id`. PUT each file with the returned `content_type`, then call `POST /operations/run-subgraph-import`. A node table's file carries `identifier` and its properties; a relationship table's carries `from` and `to` (the two nodes' identifiers), then its properties. Every table named must already exist in the subgraph.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const createSubgraphImport = <ThrowOnError extends boolean = false>(options: Options<CreateSubgraphImportData, ThrowOnError>): RequestResult<CreateSubgraphImportResponses, CreateSubgraphImportErrors, ThrowOnError> => (options.client ?? client).post<CreateSubgraphImportResponses, CreateSubgraphImportErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/v1/graphs/{graph_id}/operations/create-subgraph-import',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Run a Subgraph Import
+ *
+ * Subgraphs only: refused with 403 on a main graph. Appends each file uploaded for a `create-subgraph-import` to its table in the subgraph, node tables before relationship tables. Rows are added, never replaced: a node whose key is already present is skipped, and so is a relationship between two nodes that already have one in that table, so repeating a table is safe. Each table's result has a `status` (`imported`, `not_uploaded`, `no_such_table` or `failed`) and `rows_ingested`, plus `values_nulled` and a `warning` when values could not be read as their column's type and were stored as empty. The call stops between tables after about 20 seconds; while `done` is false, call again with `tables` set to `remaining`. Returns 409 while another import or materialization of the subgraph is running.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const runSubgraphImport = <ThrowOnError extends boolean = false>(options: Options<RunSubgraphImportData, ThrowOnError>): RequestResult<RunSubgraphImportResponses, RunSubgraphImportErrors, ThrowOnError> => (options.client ?? client).post<RunSubgraphImportResponses, RunSubgraphImportErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/v1/graphs/{graph_id}/operations/run-subgraph-import',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -2396,6 +2396,23 @@ export const acceptSuggestions = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
+ * Preview Event Block
+ *
+ * Dry-run: resolve the matching handler and evaluate the transaction template without writing any rows. Returns the matched handler + planned debit/credit lines + any validation errors. Use this before create-event-block(apply_handlers=True) to confirm the GL plan.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const previewEventBlock = <ThrowOnError extends boolean = false>(options: Options<PreviewEventBlockData, ThrowOnError>): RequestResult<PreviewEventBlockResponses, PreviewEventBlockErrors, ThrowOnError> => (options.client ?? client).post<PreviewEventBlockResponses, PreviewEventBlockErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/extensions/roboledger/{graph_id}/operations/preview-event-block',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Create Event Block
  *
  * Persist a real-world business event. apply_handlers=False (default): capture-only, status='captured'. apply_handlers=True: resolves an event_handler, fires the template, creates GL entries atomically, status='classified'. Use preview-event-block to dry-run before committing. For journal_entry_recorded, whether the entry writes back to a connected source system follows `source` (schedule/manual publish; system does not) unless metadata.publish_to_source says otherwise — set it false for an alignment entry mirroring a change already made upstream, which would otherwise be applied twice. An invoice_issued or bill_received takes due_date, or terms_days (net N from occurred_at); with neither it is due on receipt. A later due date is a field correction on update-event-block.
@@ -2481,15 +2498,49 @@ export const updateEventHandler = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * Preview Event Block
+ * Record Opening Balance
  *
- * Dry-run: resolve the matching handler and evaluate the transaction template without writing any rows. Returns the matched handler + planned debit/credit lines + any validation errors. Use this before create-event-block(apply_handlers=True) to confirm the GL plan.
+ * Record the balance sheet an entity's books start from, when its history does not come with them: one balance per balance-sheet account (assets, liabilities, equity), in cents, debit or credit in the account's normal direction. It posts as one `opening` entry dated the day before the entity's first fiscal month, so every month's opening balances include it and no month's activity does: the cash flow and the equity statement start from it rather than counting it. Name the equity account that takes any difference between debits and credits (`equity_element_id`, usually Opening Balance Equity); unbalanced balances without one are refused, and an income or expense account is refused, since income before the books begin is in retained earnings. One per entity: recording it again replaces it, until the entity's first close, after which a correction is an adjusting entry in an open month. Set up the fiscal calendar first; moving its start (change-calendar-start) moves the opening with it.
  *
  * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
  */
-export const previewEventBlock = <ThrowOnError extends boolean = false>(options: Options<PreviewEventBlockData, ThrowOnError>): RequestResult<PreviewEventBlockResponses, PreviewEventBlockErrors, ThrowOnError> => (options.client ?? client).post<PreviewEventBlockResponses, PreviewEventBlockErrors, ThrowOnError>({
+export const recordOpeningBalance = <ThrowOnError extends boolean = false>(options: Options<RecordOpeningBalanceData, ThrowOnError>): RequestResult<RecordOpeningBalanceResponses, RecordOpeningBalanceErrors, ThrowOnError> => (options.client ?? client).post<RecordOpeningBalanceResponses, RecordOpeningBalanceErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/extensions/roboledger/{graph_id}/operations/preview-event-block',
+    url: '/extensions/roboledger/{graph_id}/operations/record-opening-balance',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Update Journal Entry
+ *
+ * Update a draft journal entry, or re-tag any entry's flows or management dimensions. If line_items is provided, existing line items are replaced atomically, the new set must balance, and a line on a retired (`is_active=false`) account is refused. `line_flows` sets the cash flow row of the named lines in place, on a posted entry too, closed month included, since a flow moves no balance; the lines on the other side of the entry that were in step with it follow. `line_dimensions` sets the department, class, location or project members the named lines carry, in place, on a posted entry and a closed month too, since a dimension moves no balance either. Posted entries accept nothing else and are corrected via `create-event-block(event_type='journal_entry_reversed')`.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const updateJournalEntry = <ThrowOnError extends boolean = false>(options: Options<UpdateJournalEntryData, ThrowOnError>): RequestResult<UpdateJournalEntryResponses, UpdateJournalEntryErrors, ThrowOnError> => (options.client ?? client).post<UpdateJournalEntryResponses, UpdateJournalEntryErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/extensions/roboledger/{graph_id}/operations/update-journal-entry',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Journal Entry
+ *
+ * Hard-delete a draft journal entry. Posted entries are immutable and must be reversed instead.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const deleteJournalEntry = <ThrowOnError extends boolean = false>(options: Options<DeleteJournalEntryData, ThrowOnError>): RequestResult<DeleteJournalEntryResponses, DeleteJournalEntryErrors, ThrowOnError> => (options.client ?? client).post<DeleteJournalEntryResponses, DeleteJournalEntryErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/extensions/roboledger/{graph_id}/operations/delete-journal-entry',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -2549,23 +2600,6 @@ export const previewReconciliations = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * Refresh Reconciliations
- *
- * Run every reconciliation that applies at a period end and record each result on its block. A ledger synced from QuickBooks is compared with QuickBooks' own trial balance, on one block for the whole ledger. Each asset account a schedule carries a balance on is compared with what its schedules say it holds, on a block of its own. Each account with a statement covering the period (record-statement-balance; the latest within its statement cycle) is compared with that balance. A block reconciles for the period when its difference is within its materiality. Running it again replaces the period's comparison, so the answer is always as of the last run. A block is created the first time its check applies, and from then on the period's close waits on it until set-reconciliation-policy releases it. The one exception is an account block whose first comparison does not tie: it is created without holding the close, so a difference found on first contact is reported and becomes a close requirement only when you turn it on. Returns every reconciliation's standing for the period. Use preview-reconciliations to see a comparison without recording it.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const refreshReconciliations = <ThrowOnError extends boolean = false>(options: Options<RefreshReconciliationsData, ThrowOnError>): RequestResult<RefreshReconciliationsResponses, RefreshReconciliationsErrors, ThrowOnError> => (options.client ?? client).post<RefreshReconciliationsResponses, RefreshReconciliationsErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/extensions/roboledger/{graph_id}/operations/refresh-reconciliations',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * Record Statement Balance
  *
  * Record the ending balance of a statement (a bank, card or loan statement) for one balance-sheet account, and reconcile the account to it. Give the balance as the statement shows it, as a positive number in the account's normal direction, with the statement's ending date. The ledger's balance at that date is set beside it, counting the drafts the close will post, and the result is recorded on the account's statement reconciliation for the period the statement ends in. On an account a bank feed keeps, ledger lines that did not come from the feed and are dated on or before the statement are listed as outstanding and adjust the statement balance, since the bank had not cleared them; one dated before the statement's own cycle is listed as `stale_outstanding` and does not, since the bank should have cleared it by now, so the difference stays until it clears, is voided or is re-dated; a statement ending before the period's last day is carried to it by the feed's own lines (`roll_forward`). Attach the statement as evidence by passing the `document_id` of its stored file (create-document-upload, then complete-document-upload); recording it again with another document lapses a sign-off, and recording it again without one keeps the document already attached (an empty string detaches it). Writes no books. The first statement recorded for an account creates its reconciliation, which does not hold the close: turn `required_for_close` on with set-reconciliation-policy to make every period's close wait for a statement on that account. Recording the same account and date again replaces the earlier balance; when more than one statement ends in a period, the one with the latest date stands. Recording a balance that differs from one already signed off lapses that sign-off. A difference left after the outstanding lines is activity one side has and the other does not yet, or an error on either. Returns the reconciliation's standing for the period.
@@ -2575,6 +2609,23 @@ export const refreshReconciliations = <ThrowOnError extends boolean = false>(opt
 export const recordStatementBalance = <ThrowOnError extends boolean = false>(options: Options<RecordStatementBalanceData, ThrowOnError>): RequestResult<RecordStatementBalanceResponses, RecordStatementBalanceErrors, ThrowOnError> => (options.client ?? client).post<RecordStatementBalanceResponses, RecordStatementBalanceErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
     url: '/extensions/roboledger/{graph_id}/operations/record-statement-balance',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Refresh Reconciliations
+ *
+ * Run every reconciliation that applies at a period end and record each result on its block. A ledger synced from QuickBooks is compared with QuickBooks' own trial balance, on one block for the whole ledger. Each asset account a schedule carries a balance on is compared with what its schedules say it holds, on a block of its own. Each account with a statement covering the period (record-statement-balance; the latest within its statement cycle) is compared with that balance. A block reconciles for the period when its difference is within its materiality. Running it again replaces the period's comparison, so the answer is always as of the last run. A block is created the first time its check applies, and from then on the period's close waits on it until set-reconciliation-policy releases it. The one exception is an account block whose first comparison does not tie: it is created without holding the close, so a difference found on first contact is reported and becomes a close requirement only when you turn it on. Returns every reconciliation's standing for the period. Use preview-reconciliations to see a comparison without recording it.
+ *
+ * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
+ */
+export const refreshReconciliations = <ThrowOnError extends boolean = false>(options: Options<RefreshReconciliationsData, ThrowOnError>): RequestResult<RefreshReconciliationsResponses, RefreshReconciliationsErrors, ThrowOnError> => (options.client ?? client).post<RefreshReconciliationsResponses, RefreshReconciliationsErrors, ThrowOnError>({
+    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
+    url: '/extensions/roboledger/{graph_id}/operations/refresh-reconciliations',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -2609,57 +2660,6 @@ export const setReconciliationPolicy = <ThrowOnError extends boolean = false>(op
 export const signOffReconciliation = <ThrowOnError extends boolean = false>(options: Options<SignOffReconciliationData, ThrowOnError>): RequestResult<SignOffReconciliationResponses, SignOffReconciliationErrors, ThrowOnError> => (options.client ?? client).post<SignOffReconciliationResponses, SignOffReconciliationErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
     url: '/extensions/roboledger/{graph_id}/operations/sign-off-reconciliation',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Record Opening Balance
- *
- * Record the balance sheet an entity's books start from, when its history does not come with them: one balance per balance-sheet account (assets, liabilities, equity), in cents, debit or credit in the account's normal direction. It posts as one `opening` entry dated the day before the entity's first fiscal month, so every month's opening balances include it and no month's activity does: the cash flow and the equity statement start from it rather than counting it. Name the equity account that takes any difference between debits and credits (`equity_element_id`, usually Opening Balance Equity); unbalanced balances without one are refused, and an income or expense account is refused, since income before the books begin is in retained earnings. One per entity: recording it again replaces it, until the entity's first close, after which a correction is an adjusting entry in an open month. Set up the fiscal calendar first; moving its start (change-calendar-start) moves the opening with it.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const recordOpeningBalance = <ThrowOnError extends boolean = false>(options: Options<RecordOpeningBalanceData, ThrowOnError>): RequestResult<RecordOpeningBalanceResponses, RecordOpeningBalanceErrors, ThrowOnError> => (options.client ?? client).post<RecordOpeningBalanceResponses, RecordOpeningBalanceErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/extensions/roboledger/{graph_id}/operations/record-opening-balance',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Propose Consolidation Entries
- *
- * Draft a month's consolidating entries in the group's consolidation entity: what preview-consolidation-entries computes, written as drafts that the consolidation entity's close posts. Proposing the month again replaces the drafts it wrote before, so it can be run after any member's books change; a person's own entries are never touched. Lines that eliminate a cash flow carry the row they offset. A residual or a disagreement is returned beside the drafts, never plugged; a month the consolidation entity has closed is left as posted.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const proposeConsolidationEntries = <ThrowOnError extends boolean = false>(options: Options<ProposeConsolidationEntriesData, ThrowOnError>): RequestResult<ProposeConsolidationEntriesResponses, ProposeConsolidationEntriesErrors, ThrowOnError> => (options.client ?? client).post<ProposeConsolidationEntriesResponses, ProposeConsolidationEntriesErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/extensions/roboledger/{graph_id}/operations/propose-consolidation-entries',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Set Allocation Override
- *
- * Set the outside owners' share of a member's result for one month in place of the pro-rata share its ownership percentage gives: a preferred return, a waterfall, a special allocation. Give the share as an amount in cents (negative for a share of a loss) or as a percentage of the month's result, with the basis; `clear` removes it. preview- and propose-consolidation-entries then use it for that month, and their basis says so. Only for a member consolidated in full, and refused in a month the consolidation entity has closed.
- *
- * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
- */
-export const setAllocationOverride = <ThrowOnError extends boolean = false>(options: Options<SetAllocationOverrideData, ThrowOnError>): RequestResult<SetAllocationOverrideResponses, SetAllocationOverrideErrors, ThrowOnError> => (options.client ?? client).post<SetAllocationOverrideResponses, SetAllocationOverrideErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/extensions/roboledger/{graph_id}/operations/set-allocation-override',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -2719,15 +2719,15 @@ export const recordDeconsolidation = <ThrowOnError extends boolean = false>(opti
 });
 
 /**
- * Update Journal Entry
+ * Set Allocation Override
  *
- * Update a draft journal entry, or re-tag any entry's flows or management dimensions. If line_items is provided, existing line items are replaced atomically, the new set must balance, and a line on a retired (`is_active=false`) account is refused. `line_flows` sets the cash flow row of the named lines in place, on a posted entry too, closed month included, since a flow moves no balance; the lines on the other side of the entry that were in step with it follow. `line_dimensions` sets the department, class, location or project members the named lines carry, in place, on a posted entry and a closed month too, since a dimension moves no balance either. Posted entries accept nothing else and are corrected via `create-event-block(event_type='journal_entry_reversed')`.
+ * Set the outside owners' share of a member's result for one month in place of the pro-rata share its ownership percentage gives: a preferred return, a waterfall, a special allocation. Give the share as an amount in cents (negative for a share of a loss) or as a percentage of the month's result, with the basis; `clear` removes it. preview- and propose-consolidation-entries then use it for that month, and their basis says so. Only for a member consolidated in full, and refused in a month the consolidation entity has closed.
  *
  * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
  */
-export const updateJournalEntry = <ThrowOnError extends boolean = false>(options: Options<UpdateJournalEntryData, ThrowOnError>): RequestResult<UpdateJournalEntryResponses, UpdateJournalEntryErrors, ThrowOnError> => (options.client ?? client).post<UpdateJournalEntryResponses, UpdateJournalEntryErrors, ThrowOnError>({
+export const setAllocationOverride = <ThrowOnError extends boolean = false>(options: Options<SetAllocationOverrideData, ThrowOnError>): RequestResult<SetAllocationOverrideResponses, SetAllocationOverrideErrors, ThrowOnError> => (options.client ?? client).post<SetAllocationOverrideResponses, SetAllocationOverrideErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/extensions/roboledger/{graph_id}/operations/update-journal-entry',
+    url: '/extensions/roboledger/{graph_id}/operations/set-allocation-override',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -2736,15 +2736,15 @@ export const updateJournalEntry = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * Delete Journal Entry
+ * Propose Consolidation Entries
  *
- * Hard-delete a draft journal entry. Posted entries are immutable and must be reversed instead.
+ * Draft a month's consolidating entries in the group's consolidation entity: what preview-consolidation-entries computes, written as drafts that the consolidation entity's close posts. Proposing the month again replaces the drafts it wrote before, so it can be run after any member's books change; a person's own entries are never touched. Lines that eliminate a cash flow carry the row they offset. A residual or a disagreement is returned beside the drafts, never plugged; a month the consolidation entity has closed is left as posted.
  *
  * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
  */
-export const deleteJournalEntry = <ThrowOnError extends boolean = false>(options: Options<DeleteJournalEntryData, ThrowOnError>): RequestResult<DeleteJournalEntryResponses, DeleteJournalEntryErrors, ThrowOnError> => (options.client ?? client).post<DeleteJournalEntryResponses, DeleteJournalEntryErrors, ThrowOnError>({
+export const proposeConsolidationEntries = <ThrowOnError extends boolean = false>(options: Options<ProposeConsolidationEntriesData, ThrowOnError>): RequestResult<ProposeConsolidationEntriesResponses, ProposeConsolidationEntriesErrors, ThrowOnError> => (options.client ?? client).post<ProposeConsolidationEntriesResponses, ProposeConsolidationEntriesErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
-    url: '/extensions/roboledger/{graph_id}/operations/delete-journal-entry',
+    url: '/extensions/roboledger/{graph_id}/operations/propose-consolidation-entries',
     ...options,
     headers: {
         'Content-Type': 'application/json',
