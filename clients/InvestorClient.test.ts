@@ -641,6 +641,14 @@ describe('InvestorClient', () => {
                 reviewedBy: 'user_1',
                 reviewedAt: '2026-10-01T00:00:00Z',
                 ruleCount: 14,
+                standardizedReports: [
+                  {
+                    reportId: 'rep_std',
+                    sourceReportId: 'rep_1',
+                    periodEnd: '2026-09-30',
+                    mappingVersion: 2,
+                  },
+                ],
               },
             ],
           },
@@ -652,6 +660,14 @@ describe('InvestorClient', () => {
         taxonomyId: null,
       })
       expect(result?.mappings[0].status).toBe('reviewed')
+      expect(result?.mappings[0].standardizedReports).toEqual([
+        {
+          reportId: 'rep_std',
+          sourceReportId: 'rep_1',
+          periodEnd: '2026-09-30',
+          mappingVersion: 2,
+        },
+      ])
     })
   })
 
@@ -710,6 +726,7 @@ describe('InvestorClient', () => {
             entityId: 'ent_1',
             periodEnd: '2026-09-30',
             sourceReportId: 'rep_1',
+            sourceMissing: false,
             mappingId: 'map_1',
             mappingVersion: 1,
             mappingStatus: 'reviewed',
@@ -728,7 +745,34 @@ describe('InvestorClient', () => {
       const record = await client.getStandardization('graph_1', 'rep_std')
       expect((await requestBody(mockFetch)).variables).toEqual({ reportId: 'rep_std' })
       expect(record?.sourceReportId).toBe('rep_1')
+      expect(record?.sourceMissing).toBe(false)
       expect(record?.checks[0].ok).toBe(true)
+    })
+
+    it('says when the received report it was made from is gone', async () => {
+      mockFetch.mockResolvedValueOnce(
+        gqlResponse({
+          standardization: {
+            reportId: 'rep_std',
+            entityId: 'ent_1',
+            periodEnd: '2026-09-30',
+            sourceReportId: 'rep_1',
+            sourceMissing: true,
+            mappingId: 'map_1',
+            mappingVersion: 1,
+            mappingStatus: 'reviewed',
+            targetTaxonomyId: 'tax_fw',
+            targetVersion: '1',
+            checks: [],
+            left: [],
+            problems: [],
+            warnings: [],
+            earlierPeriods: [],
+          },
+        })
+      )
+      const record = await client.getStandardization('graph_1', 'rep_std')
+      expect(record?.sourceMissing).toBe(true)
     })
   })
 

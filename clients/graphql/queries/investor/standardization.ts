@@ -12,6 +12,7 @@ export const GET_STANDARDIZATION = gql`
       entityId
       periodEnd
       sourceReportId
+      sourceMissing
       mappingId
       mappingVersion
       mappingStatus
