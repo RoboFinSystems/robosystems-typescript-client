@@ -401,6 +401,352 @@ export type AddPublishListMembersOperation = {
 };
 
 /**
+ * AdjustReportRequest
+ *
+ * CQRS body for `POST /operations/adjust-report`.
+ */
+export type AdjustReportRequest = {
+    /**
+     * Report Id
+     *
+     * The standardized report to adjust.
+     */
+    report_id: string;
+    /**
+     * Period End
+     *
+     * The period the adjustment is on, for a report that states several. Defaults to the report's own.
+     */
+    period_end?: string | null;
+    /**
+     * Element
+     *
+     * The framework line the adjustment is on, by qname. Never a total.
+     */
+    element?: string | null;
+    /**
+     * Amount
+     *
+     * What to add to the line, signed, in the unit and scale the standardized report states the line in.
+     */
+    amount?: number | null;
+    /**
+     * Reason
+     *
+     * Why, in the analyst's words.
+     */
+    reason?: string | null;
+    /**
+     * Category
+     *
+     * The kind of adjustment, e.g. `impairment` or `restructuring`.
+     */
+    category?: string | null;
+    /**
+     * Supersedes
+     *
+     * An earlier adjustment on the same line that this one replaces. With no `element`, the earlier one is withdrawn.
+     */
+    supersedes?: string | null;
+    /**
+     * Suggested By
+     *
+     * What proposed the adjustment, when it is not the caller (e.g. `ai`).
+     */
+    suggested_by?: string | null;
+    /**
+     * Accept
+     *
+     * A standing adjustment the caller has read and accepts. Recorded on it with who and when; the amounts do not change, and a first acceptance is kept.
+     */
+    accept?: string | null;
+};
+
+/**
+ * AdjustReportResponse
+ *
+ * A period's adjustments and what they move.
+ */
+export type AdjustReportResponse = {
+    /**
+     * Report Id
+     *
+     * The standardized report.
+     */
+    report_id: string;
+    /**
+     * Entity Id
+     *
+     * The company.
+     */
+    entity_id: string;
+    /**
+     * Period End
+     *
+     * The period the adjustments are on.
+     */
+    period_end: string;
+    /**
+     * Scenario Id
+     *
+     * The adjusted view: the slice the adjusted values and the metrics computed over them are kept in. Null until the framework has an adjustment.
+     */
+    scenario_id?: string | null;
+    /**
+     * Adjustment Id
+     *
+     * The adjustment this call recorded, when it did.
+     */
+    adjustment_id?: string | null;
+    /**
+     * Adjustments
+     *
+     * Every adjustment recorded for the period, those replaced included.
+     */
+    adjustments?: Array<AdjustmentEntry>;
+    /**
+     * Lines
+     *
+     * Each line and total an adjustment moves: reported, adjustment and adjusted, with the adjustments that move it and the weight each enters at.
+     */
+    lines?: Array<AdjustedLine>;
+    /**
+     * Not Applied
+     *
+     * Standing adjustments that move nothing: the report gives the line no value for the period, or gives it for another window than the one the adjustment was made on.
+     */
+    not_applied?: Array<string>;
+    /**
+     * Metrics
+     *
+     * Each of the framework's metrics computed over the adjusted view, beside its reported value.
+     */
+    metrics?: Array<AdjustedMetric>;
+};
+
+/**
+ * AdjustedLine
+ *
+ * A line or total an adjustment moves.
+ */
+export type AdjustedLine = {
+    /**
+     * Element
+     *
+     * The framework element's qname.
+     */
+    element: string;
+    /**
+     * Name
+     *
+     * Its label.
+     */
+    name?: string | null;
+    /**
+     * Kind
+     *
+     * `line` or `total`.
+     */
+    kind: string;
+    /**
+     * Reported
+     *
+     * The standardized value.
+     */
+    reported: number;
+    /**
+     * Adjustment
+     *
+     * What the standing adjustments add.
+     */
+    adjustment: number;
+    /**
+     * Adjusted
+     *
+     * Reported plus adjustment.
+     */
+    adjusted: number;
+    /**
+     * Fact Id
+     *
+     * The adjusted fact, once it has been written.
+     */
+    fact_id?: string | null;
+    /**
+     * Reported Fact Id
+     *
+     * The standardized fact it starts from.
+     */
+    reported_fact_id: string;
+    /**
+     * Adjustment Ids
+     *
+     * The adjustments that move it.
+     */
+    adjustment_ids?: Array<string>;
+    /**
+     * Weights
+     *
+     * The weight each of those enters at, in the same order.
+     */
+    weights?: Array<number>;
+};
+
+/**
+ * AdjustedMetric
+ *
+ * A metric over the adjusted view, beside its reported value.
+ */
+export type AdjustedMetric = {
+    /**
+     * Element
+     *
+     * The metric's qname.
+     */
+    element?: string | null;
+    /**
+     * Name
+     *
+     * Its label.
+     */
+    name?: string | null;
+    /**
+     * Reported
+     *
+     * The metric over the standardized values.
+     */
+    reported?: number | null;
+    /**
+     * Adjusted
+     *
+     * The metric over the adjusted view.
+     */
+    adjusted: number;
+    /**
+     * Fact Id
+     *
+     * The adjusted metric's fact.
+     */
+    fact_id: string;
+    /**
+     * Reported Fact Id
+     *
+     * The reported metric's fact.
+     */
+    reported_fact_id?: string | null;
+    /**
+     * Formula
+     *
+     * The metric's expression.
+     */
+    formula?: string | null;
+    /**
+     * Source Fact Ids
+     *
+     * The facts the adjusted metric was computed from.
+     */
+    source_fact_ids?: Array<string>;
+};
+
+/**
+ * AdjustmentEntry
+ *
+ * One adjustment in a period's register, standing or not.
+ */
+export type AdjustmentEntry = {
+    /**
+     * Id
+     *
+     * The adjustment's id, which is its fact's id.
+     */
+    id: string;
+    /**
+     * Element
+     *
+     * The framework line it is on.
+     */
+    element: string;
+    /**
+     * Amount
+     *
+     * What it adds to the line, signed.
+     */
+    amount: number;
+    /**
+     * Reason
+     *
+     * Why, in the analyst's words.
+     */
+    reason?: string | null;
+    /**
+     * Category
+     *
+     * The kind of adjustment.
+     */
+    category?: string | null;
+    /**
+     * Period Start
+     *
+     * The start of the window it was made on, for a flow.
+     */
+    period_start?: string | null;
+    /**
+     * Created By
+     *
+     * Who recorded it.
+     */
+    created_by?: string | null;
+    /**
+     * Created At
+     *
+     * When it was recorded.
+     */
+    created_at?: string | null;
+    /**
+     * Suggested By
+     *
+     * What proposed it, when not the one who recorded it.
+     */
+    suggested_by?: string | null;
+    /**
+     * Supersedes
+     *
+     * The earlier adjustment it replaced.
+     */
+    supersedes?: string | null;
+    /**
+     * Superseded By
+     *
+     * The adjustment that replaced it; it no longer stands.
+     */
+    superseded_by?: string | null;
+    /**
+     * Withdrawn At
+     *
+     * When it was withdrawn; it no longer stands.
+     */
+    withdrawn_at?: string | null;
+    /**
+     * Withdrawn By
+     *
+     * Who withdrew it.
+     */
+    withdrawn_by?: string | null;
+    /**
+     * Accepted By
+     *
+     * The person who read it and stands behind it.
+     */
+    accepted_by?: string | null;
+    /**
+     * Accepted At
+     *
+     * When it was accepted.
+     */
+    accepted_at?: string | null;
+};
+
+/**
  * AgentClassification
  *
  * A counterparty's default account for one entity's lines, learned from
@@ -1079,7 +1425,7 @@ export type BackfillPlanHistoryOperation = {
     /**
      * Allow Unreconciled Accounts
      *
-     * Override the reconciliation gate on each reclose. Needed when a month inside the backfill window has a reconciliation the close waits on that was never compared for it, which is every month closed before the reconciliation existed.
+     * Override the reconciliation gates on each reclose. Needed when a month inside the backfill window has a reconciliation the close waits on that was never compared for it, which is every month closed before the reconciliation existed, or an account that differs from its schedules at that month's end.
      */
     allow_unreconciled_accounts?: boolean;
     /**
@@ -2066,7 +2412,7 @@ export type ClosePeriodOperation = {
     /**
      * Allow Unreconciled Accounts
      *
-     * Override the reconciliation gate — close even though a reconciliation the close waits on is not reconciled for the period, or was never compared for it. The books are then closed without that check. Prefer refresh-reconciliations and clearing what it reports first. The override is recorded in the close audit note.
+     * Override the reconciliation gates — close even though a reconciliation the close waits on is not reconciled for the period, or was never compared for it, or an account's ledger balance differs from what its schedules say (schedule_mismatches). The books are then closed without that check. Prefer refresh-reconciliations and clearing what it reports first. The override, with each schedule difference, is recorded in the close audit note.
      */
     allow_unreconciled_accounts?: boolean;
     /**
@@ -2159,7 +2505,7 @@ export type ClosePeriodResponse = {
     /**
      * Gate Findings
      *
-     * Blocker codes a shadow close recorded instead of enforcing: sync_stale, pending_obligations, stranded_obligations, reconciling_items, unposted_source_events, unreconciled_accounts, unmapped_accounts, held_bank_lines. Empty outside shadow.
+     * Blocker codes a shadow close recorded instead of enforcing: sync_stale, pending_obligations, stranded_obligations, reconciling_items, unposted_source_events, unreconciled_accounts, schedule_mismatches, unmapped_accounts, held_bank_lines. Empty outside shadow.
      */
     gate_findings?: Array<string>;
     /**
@@ -3312,7 +3658,8 @@ export type CreateDocumentUploadOp = {
  * The new entity is a subsidiary of `parent_entity_id`, default the group
  * parent, and keeps its own books: give it a chart next
  * (`initialize-chart-of-accounts` with `entity_id`) and a calendar
- * (`initialize`), then name it with `entity_id` on any ledger operation.
+ * (`initialize-fiscal-calendar`, or the `initialize` operation (REST)), then
+ * name it with `entity_id` on any ledger operation.
  * A graph created without an entity gets this one as its group parent.
  * There is no cap on entities in a graph; capacity is the tier's.
  */
@@ -3915,8 +4262,9 @@ export type CreateIssuerRequest = {
  * Create one CoA → reporting-concept mapping edge.
  *
  * This is the iterative, AI-assisted craft path. Each call adds a single
- * association to the target mapping structure. Use `auto-map-elements`
- * to create many at once via the MappingOperator. Reject duplicates: if
+ * association to the target mapping structure; for bulk AI-assisted
+ * mapping, which runs in the background, use the `auto-map-elements`
+ * operation (REST). Reject duplicates: if
  * the (from, to, type) tuple already exists, the call returns 409.
  */
 export type CreateMappingAssociationOperation = {
@@ -4065,7 +4413,7 @@ export type CreateReportRequest = {
     /**
      * Mapping Id
      *
-     * Mapping structure that rolls up the tenant's chart of accounts to the taxonomy's reporting concepts. Created via `create-mapping-association` / `auto-map-elements`.
+     * Mapping structure that rolls up the tenant's chart of accounts to the taxonomy's reporting concepts. Its associations are created one at a time with `create-mapping-association`, or in bulk in the background by the `auto-map-elements` operation (REST).
      */
     mapping_id: string;
     /**
@@ -4098,6 +4446,68 @@ export type CreateReportRequest = {
      * Explicit period columns. When set, overrides `period_start`/`period_end`/`comparative`. Use for multi-period layouts (YTD-by-quarter, multi-year, custom rolling windows).
      */
     periods?: Array<PeriodSpec> | null;
+};
+
+/**
+ * CreateReportUploadRequest
+ *
+ * CQRS body for `POST /operations/create-report-upload`.
+ */
+export type CreateReportUploadRequest = {
+    /**
+     * File Name
+     *
+     * The report file's name, which says what it is: a holon (`.holon.jsonld`) or a Tavi model (`.tavi.json`), gzipped (`.gz`) or not.
+     */
+    file_name: string;
+    /**
+     * File Size Bytes
+     *
+     * The file's size. When given, an upload of another size is refused.
+     */
+    file_size_bytes?: number | null;
+    /**
+     * Local Path
+     *
+     * Where the file is on the caller's disk. Used only to write `upload_command`; nothing is read from it.
+     */
+    local_path?: string | null;
+};
+
+/**
+ * CreateReportUploadResponse
+ */
+export type CreateReportUploadResponse = {
+    /**
+     * Upload Id
+     *
+     * Pass it to `ingest-report` as `upload_id`.
+     */
+    upload_id: string;
+    /**
+     * Upload Url
+     *
+     * PUT the file's bytes here, with `content_type` as the type.
+     */
+    upload_url: string;
+    /**
+     * Content Type
+     *
+     * The `Content-Type` the URL is signed for.
+     */
+    content_type: string;
+    /**
+     * Expires In
+     *
+     * Seconds the URL stays valid.
+     */
+    expires_in: number;
+    /**
+     * Upload Command
+     *
+     * A shell command that uploads the file. Nothing passes through you.
+     */
+    upload_command: string;
 };
 
 /**
@@ -5762,6 +6172,224 @@ export type DisclosuresResponse = {
 };
 
 /**
+ * DisposeCheckRequest
+ *
+ * CQRS body for `POST /operations/dispose-check`.
+ */
+export type DisposeCheckRequest = {
+    /**
+     * Report Id
+     *
+     * The received report whose check fails.
+     */
+    report_id: string;
+    /**
+     * Total
+     *
+     * The total that does not foot, by qname.
+     */
+    total?: string | null;
+    /**
+     * Calc Group
+     *
+     * The calculation group, when the report states the total two ways.
+     */
+    calc_group?: string | null;
+    /**
+     * Category
+     *
+     * What the difference is: the source's own calculation does not match the table it prints (a line left out, or one counted that is not printed), or mixes two bases; rounding; an error in the reading; an error in the source's number; or something else.
+     */
+    category?: 'source_calculation' | 'source_bases_mixed' | 'rounding' | 'reading_error' | 'source_error' | 'other' | null;
+    /**
+     * Reason
+     *
+     * What was found, in the reviewer's words.
+     */
+    reason?: string | null;
+    /**
+     * Supersedes
+     *
+     * An earlier disposition on the same total that this one replaces. With no `total`, the earlier one is withdrawn.
+     */
+    supersedes?: string | null;
+    /**
+     * Suggested By
+     *
+     * What drafted the disposition, when it is not the caller (e.g. `ai`).
+     */
+    suggested_by?: string | null;
+    /**
+     * Accept
+     *
+     * A standing disposition the caller has read and accepts. Recorded on it with who and when; a first acceptance is kept. One judged on a difference the report no longer shows is replaced, not accepted.
+     */
+    accept?: string | null;
+};
+
+/**
+ * DisposeCheckResponse
+ *
+ * A received report's failing totals and what stands on each.
+ */
+export type DisposeCheckResponse = {
+    /**
+     * Report Id
+     *
+     * The received report.
+     */
+    report_id: string;
+    /**
+     * Entity Id
+     *
+     * The company.
+     */
+    entity_id: string;
+    /**
+     * Disposition Id
+     *
+     * The disposition this call recorded, when it did.
+     */
+    disposition_id?: string | null;
+    /**
+     * Checks
+     *
+     * Each failing check of the report: the total, its section, the difference by period, the disposition standing on it, and whether that was judged on the difference the report shows now (`holds`).
+     */
+    checks?: Array<FailingCheck>;
+    /**
+     * Failing
+     *
+     * Totals that do not foot.
+     */
+    failing?: number;
+    /**
+     * Disposed
+     *
+     * Failing checks with a disposition that holds.
+     */
+    disposed?: number;
+    /**
+     * Accepted
+     *
+     * Failing checks whose holding disposition a person has accepted.
+     */
+    accepted?: number;
+    /**
+     * Dispositions
+     *
+     * Every disposition recorded for the company, those replaced included.
+     */
+    dispositions?: Array<DispositionEntry>;
+};
+
+/**
+ * DispositionEntry
+ *
+ * One disposition in a company's register, standing or not.
+ */
+export type DispositionEntry = {
+    /**
+     * Id
+     *
+     * The disposition's id.
+     */
+    id: string;
+    /**
+     * Total
+     *
+     * The total it is on, by qname.
+     */
+    total?: string | null;
+    /**
+     * Calc Group
+     *
+     * The calculation group, where the total is stated two ways.
+     */
+    calc_group?: string;
+    /**
+     * Section
+     *
+     * The section the total is in.
+     */
+    section?: string | null;
+    /**
+     * Differences
+     *
+     * The difference it was judged on, by period end.
+     */
+    differences?: {
+        [key: string]: number | null;
+    };
+    /**
+     * Category
+     *
+     * What the difference is.
+     */
+    category?: string | null;
+    /**
+     * Reason
+     *
+     * What was found, in the reviewer's words.
+     */
+    reason?: string | null;
+    /**
+     * Created By
+     *
+     * Who recorded it.
+     */
+    created_by?: string | null;
+    /**
+     * Created At
+     *
+     * When it was recorded.
+     */
+    created_at?: string | null;
+    /**
+     * Suggested By
+     *
+     * What drafted it, when not the one who recorded it.
+     */
+    suggested_by?: string | null;
+    /**
+     * Supersedes
+     *
+     * The earlier disposition it replaced.
+     */
+    supersedes?: string | null;
+    /**
+     * Superseded By
+     *
+     * The disposition that replaced it; it no longer stands.
+     */
+    superseded_by?: string | null;
+    /**
+     * Withdrawn At
+     *
+     * When it was withdrawn; it no longer stands.
+     */
+    withdrawn_at?: string | null;
+    /**
+     * Withdrawn By
+     *
+     * Who withdrew it.
+     */
+    withdrawn_by?: string | null;
+    /**
+     * Accepted By
+     *
+     * The person who read it and stands behind it.
+     */
+    accepted_by?: string | null;
+    /**
+     * Accepted At
+     *
+     * When it was accepted.
+     */
+    accepted_at?: string | null;
+};
+
+/**
  * DocumentDetailResponse
  *
  * Full document detail with raw content.
@@ -7273,6 +7901,62 @@ export type FactSetLite = {
 };
 
 /**
+ * FailingCheck
+ *
+ * A total of a received report that does not foot.
+ */
+export type FailingCheck = {
+    /**
+     * Total
+     *
+     * The total, by qname.
+     */
+    total?: string | null;
+    /**
+     * Calc Group
+     *
+     * The calculation group, where the total is stated two ways.
+     */
+    calc_group?: string;
+    /**
+     * Section
+     *
+     * The section it is in.
+     */
+    section?: string | null;
+    /**
+     * Message
+     *
+     * The check's own message.
+     */
+    message?: string | null;
+    /**
+     * Tolerance
+     *
+     * The rounding the check allowed.
+     */
+    tolerance?: number | null;
+    /**
+     * Differences
+     *
+     * Reported less computed, by period end.
+     */
+    differences?: {
+        [key: string]: number | null;
+    };
+    /**
+     * The disposition standing on it, if any.
+     */
+    disposition?: DispositionEntry | null;
+    /**
+     * Holds
+     *
+     * Whether the disposition was judged on the difference shown now.
+     */
+    holds?: boolean | null;
+};
+
+/**
  * FileInfo
  */
 export type FileInfo = {
@@ -7469,6 +8153,38 @@ export type FilingLinks = {
 };
 
 /**
+ * FilingSelector
+ *
+ * A listed company's filing, as the platform published it.
+ */
+export type FilingSelector = {
+    /**
+     * Ticker
+     *
+     * The filer's ticker symbol, e.g. `KHC`.
+     */
+    ticker: string;
+    /**
+     * Accession
+     *
+     * One filing by its accession number (`0001637459-25-000015`); `fiscal_year` and `period_type` are then not used. Without it, the latest annual report.
+     */
+    accession?: string | null;
+    /**
+     * Fiscal Year
+     *
+     * The fiscal year wanted.
+     */
+    fiscal_year?: number | null;
+    /**
+     * Period Type
+     *
+     * `annual` takes the latest 10-K, 20-F or 40-F; `quarterly` the latest of those or a 10-Q, whichever was filed last.
+     */
+    period_type?: 'annual' | 'quarterly';
+};
+
+/**
  * FinancialStatementAnalysisRequest
  *
  * Request for financial-statement-analysis (graph-backed Cypher).
@@ -7600,7 +8316,7 @@ export type FiscalCalendarResponse = {
     /**
      * Blockers
      *
-     * Structured blocker codes when closeable_now is False: 'sequence_violation', 'period_incomplete', 'sync_stale', 'calendar_not_initialized', 'period_already_closed', 'pending_obligations', 'stranded_obligations', 'reconciling_items', 'unposted_source_events', 'unreconciled_accounts', 'unmapped_accounts', 'held_bank_lines'; on the consolidation entity, whose close is the group's, also 'entity_open', 'adjustments_unposted', 'residual_unexplained', 'consolidated_does_not_foot'
+     * Structured blocker codes when closeable_now is False: 'sequence_violation', 'period_incomplete', 'sync_stale', 'calendar_not_initialized', 'period_already_closed', 'pending_obligations', 'stranded_obligations', 'reconciling_items', 'unposted_source_events', 'unreconciled_accounts', 'schedule_mismatches', 'unmapped_accounts', 'held_bank_lines'; on the consolidation entity, whose close is the group's, also 'entity_open', 'adjustments_unposted', 'residual_unexplained', 'consolidated_does_not_foot'
      */
     blockers?: Array<string>;
     /**
@@ -7687,6 +8403,18 @@ export type FiscalCalendarResponse = {
      * Name and status of up to 5 of those reconciliations, so the blocker names what is holding the close.
      */
     unreconciled_account_sample?: Array<string>;
+    /**
+     * Schedule Mismatch Count
+     *
+     * Accounts a schedule carries a balance on (a prepaid, accumulated depreciation, an asset's cost, a loan) whose ledger balance at the period end, as the close will leave it, differs to the cent from what the schedules say. Correct the books or the schedule (preview-reconciliations with method 'schedule_register' shows each side), or close over them knowingly with allow_unreconciled_accounts. An account with a schedule reconciliation the close already waits on, or one released with set-reconciliation-policy, is left to that reconciliation.
+     */
+    schedule_mismatch_count?: number;
+    /**
+     * Schedule Mismatch Sample
+     *
+     * Up to 5 of those accounts, largest difference first, as 'account: ledger X, schedules Y, difference Z (schedule names)', so the blocker names what is holding the close.
+     */
+    schedule_mismatch_sample?: Array<string>;
     /**
      * Unmapped Account Count
      *
@@ -7941,6 +8669,64 @@ export type ForgotPasswordRequest = {
      * Email address to send reset link
      */
     email: string;
+};
+
+/**
+ * FrameworkLine
+ *
+ * One framework line or total, with its value for a period.
+ */
+export type FrameworkLine = {
+    /**
+     * Element
+     *
+     * The framework element's qname.
+     */
+    element: string;
+    /**
+     * Name
+     *
+     * Its label.
+     */
+    name?: string | null;
+    /**
+     * Kind
+     *
+     * `line` (filled by the mapping) or `total`.
+     */
+    kind: string;
+    /**
+     * Value
+     *
+     * Null when the value is not available.
+     */
+    value?: number | null;
+    /**
+     * Status
+     *
+     * How the value was reached, or why there is none: `mapped`, `computed`, `remainder`, `none reported`, `not read yet`, `not stated`, `no rule`, or `not available: needs …`.
+     */
+    status: string;
+};
+
+/**
+ * FrameworkTerm
+ *
+ * A term of a framework total.
+ */
+export type FrameworkTerm = {
+    /**
+     * Element
+     *
+     * The term's qname.
+     */
+    element: string;
+    /**
+     * Weight
+     *
+     * 1 adds, -1 subtracts.
+     */
+    weight: number;
 };
 
 /**
@@ -9283,9 +10069,12 @@ export type IngestFileOp = {
  *
  * CQRS body for `POST /operations/ingest-report`.
  *
- * Give exactly one of `holon` (a report file already in the holon format),
- * `tavi` (a Tavi compiled model) or `report` (rows read from a PDF or a
- * workbook, which the server assembles into a holon). Every route ends in a
+ * Give exactly one source. In the call: `holon` (a report file already in
+ * the holon format), `tavi` (a Tavi JSON file) or `report` (rows read from a
+ * PDF or a workbook, which the server assembles into a holon). By reference,
+ * for a file too large to pass as text: `upload_id` (a holon or Tavi file
+ * uploaded with `create-report-upload`) or `filing` (a listed company's
+ * filing, read from the platform's published copy). Every route ends in a
  * holon that is checked, stored as the record of what was received, and
  * loaded onto the entity.
  */
@@ -9305,13 +10094,23 @@ export type IngestReportRequest = {
     /**
      * Tavi
      *
-     * The text of a `.tavi.json` compiled model. It is converted to a holon, which is what is stored.
+     * The text of a `.tavi.json` file. It is converted to a holon, which is what is stored.
      */
     tavi?: string | null;
     /**
      * The report as rows.
      */
     report?: ReportRowsInput | null;
+    /**
+     * Upload Id
+     *
+     * A report file uploaded with `create-report-upload`: a holon or a Tavi model, gzipped or not. The upload is removed once the report loads.
+     */
+    upload_id?: string | null;
+    /**
+     * A listed company's annual or quarterly filing by ticker, loaded from its published holon. Usually with `record_footing_differences`, since a filing's own arithmetic is the filer's.
+     */
+    filing?: FilingSelector | null;
     /**
      * Name
      *
@@ -9337,6 +10136,12 @@ export type IngestReportRequest = {
      */
     sum_member_axes?: Array<string>;
     /**
+     * Record Footing Differences
+     *
+     * Load a report whose only failures are totals that differ from the terms its calculation lists. For a filing taken as filed, whose own arithmetic is the filer's. Each such total is then a failed check on the section it is in (`totals_failed`), so the report loads and says where it is broken. Every other check still refuses, a balance sheet that does not balance and members that do not sum included.
+     */
+    record_footing_differences?: boolean;
+    /**
      * Dry Run
      *
      * Check the report and say what would load, without writing anything.
@@ -9356,6 +10161,14 @@ export type IngestReportResponse = {
      * True when nothing was written.
      */
     dry_run: boolean;
+    /**
+     * Source Filing
+     *
+     * For a report loaded with `filing`: which filing it was (`ticker`, `accession`, `form`, `filing_date`, `fiscal_year`).
+     */
+    source_filing?: {
+        [key: string]: unknown;
+    } | null;
     /**
      * Report Id
      *
@@ -9452,6 +10265,30 @@ export type IngestReportResponse = {
      * Each place the report departs from the library's arrangement. The report still loads; the list is kept with it.
      */
     departures?: Array<ReportDeparture>;
+    /**
+     * Footing Differences
+     *
+     * Totals that differ from their terms, where `record_footing_differences` was set: the concept, the period, the value reported and the sum of its terms, as the file's own check found them.
+     */
+    footing_differences?: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Totals Checked
+     *
+     * The totals the report states, each checked against its terms as a rule on its section, counted by result: pass, fail, skipped (nothing to compare). A total is allowed the rounding of its own precision.
+     */
+    totals_checked?: {
+        [key: string]: number;
+    };
+    /**
+     * Totals Failed
+     *
+     * Each total that does not foot: its section, whether that is a primary statement, the total, and for each period the value reported, the sum of its terms and the difference.
+     */
+    totals_failed?: Array<{
+        [key: string]: unknown;
+    }>;
 };
 
 /**
@@ -11373,6 +12210,226 @@ export type LoginRequest = {
 };
 
 /**
+ * MappingPeriod
+ *
+ * One period of a mapping read against a report.
+ */
+export type MappingPeriod = {
+    /**
+     * Period End
+     *
+     * The period's last day.
+     */
+    period_end: string;
+    /**
+     * Checks
+     *
+     * The checks of a dry run for the period.
+     */
+    checks?: Array<StandardizationCheck>;
+    /**
+     * Left
+     *
+     * Face values the mapping does not account for.
+     */
+    left?: Array<UnaccountedValue>;
+};
+
+/**
+ * MappingRemainder
+ *
+ * A line taken as what a reported total leaves once the other lines under
+ * the same framework total are taken out. A plug, and marked as one.
+ */
+export type MappingRemainder = {
+    /**
+     * Reported
+     *
+     * The total the company reported, by qname.
+     */
+    reported: string;
+    /**
+     * Of
+     *
+     * The framework total it is the remainder of.
+     */
+    of: string;
+};
+
+/**
+ * MappingRule
+ *
+ * How one framework line is filled for one company.
+ */
+export type MappingRule = {
+    /**
+     * Target
+     *
+     * The framework line's qname.
+     */
+    target: string;
+    /**
+     * Terms
+     *
+     * The as-reported lines summed into it. Their sum is one fact.
+     */
+    terms?: Array<MappingTerm>;
+    /**
+     * Absent
+     *
+     * For a line with no terms: `none` when the company has none (it counts as zero), `elsewhere` when the company states it somewhere not read yet (everything that depends on it is not available).
+     */
+    absent?: 'none' | 'elsewhere' | null;
+    /**
+     * Fill the line as a remainder of a reported total.
+     */
+    remainder?: MappingRemainder | null;
+    /**
+     * Note
+     *
+     * Why, where the rule is a judgement.
+     */
+    note?: string | null;
+};
+
+/**
+ * MappingRuleView
+ *
+ * One framework line or total in a mapping read for review.
+ */
+export type MappingRuleView = {
+    /**
+     * Target
+     *
+     * The framework element's qname.
+     */
+    target: string;
+    /**
+     * Name
+     *
+     * Its label.
+     */
+    name?: string | null;
+    /**
+     * Kind
+     *
+     * `line` or `total`.
+     */
+    kind: string;
+    /**
+     * Values
+     *
+     * Its value by period end.
+     */
+    values?: {
+        [key: string]: number | null;
+    };
+    /**
+     * Terms
+     *
+     * The reported lines summed into it.
+     */
+    terms?: Array<MappingTermValues>;
+    /**
+     * Absent
+     *
+     * For a line with no terms: `none` or `elsewhere` (see `MappingRule`).
+     */
+    absent?: string | null;
+    /**
+     * Note
+     *
+     * Why, where the rule is a judgement.
+     */
+    note?: string | null;
+    /**
+     * Set when the line is a remainder of a reported total.
+     */
+    remainder?: MappingRemainder | null;
+    /**
+     * Computed From
+     *
+     * For a total: the terms the framework sums.
+     */
+    computed_from?: Array<FrameworkTerm> | null;
+};
+
+/**
+ * MappingTerm
+ *
+ * One as-reported line and the sign it enters at.
+ */
+export type MappingTerm = {
+    /**
+     * Element
+     *
+     * The as-reported element's qname.
+     */
+    element: string;
+    /**
+     * Weight
+     *
+     * 1 adds, -1 subtracts. Never 0.
+     */
+    weight?: number;
+};
+
+/**
+ * MappingTermValues
+ *
+ * A reported line that fills a framework line, as a reviewer reads it.
+ */
+export type MappingTermValues = {
+    /**
+     * Element
+     *
+     * The reported element's qname.
+     */
+    element: string;
+    /**
+     * Name
+     *
+     * Its label in the report.
+     */
+    name?: string | null;
+    /**
+     * Weight
+     *
+     * 1 adds, -1 subtracts.
+     */
+    weight: number;
+    /**
+     * Values
+     *
+     * Its own value by period end.
+     */
+    values?: {
+        [key: string]: number;
+    };
+};
+
+/**
+ * MappingTie
+ *
+ * A total the framework computes that the company also reported: the two
+ * must agree.
+ */
+export type MappingTie = {
+    /**
+     * Target
+     *
+     * The framework element's qname.
+     */
+    target: string;
+    /**
+     * Reported
+     *
+     * What the company reported for it.
+     */
+    reported: Array<MappingTerm>;
+};
+
+/**
  * MaterializeOp
  *
  * Body for the materialize operation.
@@ -11620,6 +12677,70 @@ export type MetricObservation = {
      * Observed value.
      */
     value: number;
+};
+
+/**
+ * MetricSkipped
+ *
+ * A metric that could not be computed for a period.
+ */
+export type MetricSkipped = {
+    /**
+     * Rule Id
+     *
+     * The rule that was skipped.
+     */
+    rule_id: string;
+    /**
+     * Element Qname
+     *
+     * The metric's qname.
+     */
+    element_qname?: string | null;
+    /**
+     * Reason
+     *
+     * Why it was skipped.
+     */
+    reason: string;
+    /**
+     * Missing
+     *
+     * The inputs with no value for the period.
+     */
+    missing?: Array<string>;
+};
+
+/**
+ * MetricValue
+ *
+ * One of the framework's metrics computed for a period.
+ */
+export type MetricValue = {
+    /**
+     * Element
+     *
+     * The metric's qname.
+     */
+    element?: string | null;
+    /**
+     * Name
+     *
+     * Its label.
+     */
+    name?: string | null;
+    /**
+     * Value
+     *
+     * The computed value.
+     */
+    value?: number | null;
+    /**
+     * Unit
+     *
+     * A currency code for an amount, else `pure` or `days`.
+     */
+    unit?: string | null;
 };
 
 /**
@@ -12322,6 +13443,52 @@ export type OperationEnvelopeAcquisitionResponse = {
 };
 
 /**
+ * OperationEnvelope[AdjustReportResponse]
+ */
+export type OperationEnvelopeAdjustReportResponse = {
+    /**
+     * Operation
+     *
+     * Kebab-case operation name
+     */
+    operation: string;
+    /**
+     * Operationid
+     *
+     * op_-prefixed ULID for audit and SSE correlation
+     */
+    operationId: string;
+    /**
+     * Status
+     *
+     * Operation lifecycle state
+     */
+    status: 'completed' | 'pending' | 'failed';
+    /**
+     * Command-specific result payload
+     */
+    result?: AdjustReportResponse | null;
+    /**
+     * At
+     *
+     * ISO-8601 UTC timestamp
+     */
+    at: string;
+    /**
+     * Createdby
+     *
+     * User ID that initiated the operation
+     */
+    createdBy?: string | null;
+    /**
+     * Idempotentreplay
+     *
+     * True when this envelope came from the idempotency cache — the underlying command did not execute again. False on fresh executions.
+     */
+    idempotentReplay?: boolean;
+};
+
+/**
  * OperationEnvelope[AllocationOverrideResponse]
  */
 export type OperationEnvelopeAllocationOverrideResponse = {
@@ -12874,6 +14041,52 @@ export type OperationEnvelopeConsolidationWorksheetResponse = {
 };
 
 /**
+ * OperationEnvelope[CreateReportUploadResponse]
+ */
+export type OperationEnvelopeCreateReportUploadResponse = {
+    /**
+     * Operation
+     *
+     * Kebab-case operation name
+     */
+    operation: string;
+    /**
+     * Operationid
+     *
+     * op_-prefixed ULID for audit and SSE correlation
+     */
+    operationId: string;
+    /**
+     * Status
+     *
+     * Operation lifecycle state
+     */
+    status: 'completed' | 'pending' | 'failed';
+    /**
+     * Command-specific result payload
+     */
+    result?: CreateReportUploadResponse | null;
+    /**
+     * At
+     *
+     * ISO-8601 UTC timestamp
+     */
+    at: string;
+    /**
+     * Createdby
+     *
+     * User ID that initiated the operation
+     */
+    createdBy?: string | null;
+    /**
+     * Idempotentreplay
+     *
+     * True when this envelope came from the idempotency cache — the underlying command did not execute again. False on fresh executions.
+     */
+    idempotentReplay?: boolean;
+};
+
+/**
  * OperationEnvelope[DeconsolidationResponse]
  */
 export type OperationEnvelopeDeconsolidationResponse = {
@@ -13221,6 +14434,52 @@ export type OperationEnvelopeDisclosuresResponse = {
      * Command-specific result payload
      */
     result?: DisclosuresResponse | null;
+    /**
+     * At
+     *
+     * ISO-8601 UTC timestamp
+     */
+    at: string;
+    /**
+     * Createdby
+     *
+     * User ID that initiated the operation
+     */
+    createdBy?: string | null;
+    /**
+     * Idempotentreplay
+     *
+     * True when this envelope came from the idempotency cache — the underlying command did not execute again. False on fresh executions.
+     */
+    idempotentReplay?: boolean;
+};
+
+/**
+ * OperationEnvelope[DisposeCheckResponse]
+ */
+export type OperationEnvelopeDisposeCheckResponse = {
+    /**
+     * Operation
+     *
+     * Kebab-case operation name
+     */
+    operation: string;
+    /**
+     * Operationid
+     *
+     * op_-prefixed ULID for audit and SSE correlation
+     */
+    operationId: string;
+    /**
+     * Status
+     *
+     * Operation lifecycle state
+     */
+    status: 'completed' | 'pending' | 'failed';
+    /**
+     * Command-specific result payload
+     */
+    result?: DisposeCheckResponse | null;
     /**
      * At
      *
@@ -14346,6 +15605,52 @@ export type OperationEnvelopePreviewEventBlockResponse = {
 };
 
 /**
+ * OperationEnvelope[PreviewReportMappingResponse]
+ */
+export type OperationEnvelopePreviewReportMappingResponse = {
+    /**
+     * Operation
+     *
+     * Kebab-case operation name
+     */
+    operation: string;
+    /**
+     * Operationid
+     *
+     * op_-prefixed ULID for audit and SSE correlation
+     */
+    operationId: string;
+    /**
+     * Status
+     *
+     * Operation lifecycle state
+     */
+    status: 'completed' | 'pending' | 'failed';
+    /**
+     * Command-specific result payload
+     */
+    result?: PreviewReportMappingResponse | null;
+    /**
+     * At
+     *
+     * ISO-8601 UTC timestamp
+     */
+    at: string;
+    /**
+     * Createdby
+     *
+     * User ID that initiated the operation
+     */
+    createdBy?: string | null;
+    /**
+     * Idempotentreplay
+     *
+     * True when this envelope came from the idempotency cache — the underlying command did not execute again. False on fresh executions.
+     */
+    idempotentReplay?: boolean;
+};
+
+/**
  * OperationEnvelope[PreviewScheduleResponse]
  */
 export type OperationEnvelopePreviewScheduleResponse = {
@@ -14806,6 +16111,52 @@ export type OperationEnvelopeReconcilingItemPlan = {
 };
 
 /**
+ * OperationEnvelope[ReportMappingResponse]
+ */
+export type OperationEnvelopeReportMappingResponse = {
+    /**
+     * Operation
+     *
+     * Kebab-case operation name
+     */
+    operation: string;
+    /**
+     * Operationid
+     *
+     * op_-prefixed ULID for audit and SSE correlation
+     */
+    operationId: string;
+    /**
+     * Status
+     *
+     * Operation lifecycle state
+     */
+    status: 'completed' | 'pending' | 'failed';
+    /**
+     * Command-specific result payload
+     */
+    result?: ReportMappingResponse | null;
+    /**
+     * At
+     *
+     * ISO-8601 UTC timestamp
+     */
+    at: string;
+    /**
+     * Createdby
+     *
+     * User ID that initiated the operation
+     */
+    createdBy?: string | null;
+    /**
+     * Idempotentreplay
+     *
+     * True when this envelope came from the idempotency cache — the underlying command did not execute again. False on fresh executions.
+     */
+    idempotentReplay?: boolean;
+};
+
+/**
  * OperationEnvelope[ReportResponse]
  */
 export type OperationEnvelopeReportResponse = {
@@ -14877,6 +16228,52 @@ export type OperationEnvelopeResolveReconcilingItemResponse = {
      * Command-specific result payload
      */
     result?: ResolveReconcilingItemResponse | null;
+    /**
+     * At
+     *
+     * ISO-8601 UTC timestamp
+     */
+    at: string;
+    /**
+     * Createdby
+     *
+     * User ID that initiated the operation
+     */
+    createdBy?: string | null;
+    /**
+     * Idempotentreplay
+     *
+     * True when this envelope came from the idempotency cache — the underlying command did not execute again. False on fresh executions.
+     */
+    idempotentReplay?: boolean;
+};
+
+/**
+ * OperationEnvelope[ReviewReportMappingResponse]
+ */
+export type OperationEnvelopeReviewReportMappingResponse = {
+    /**
+     * Operation
+     *
+     * Kebab-case operation name
+     */
+    operation: string;
+    /**
+     * Operationid
+     *
+     * op_-prefixed ULID for audit and SSE correlation
+     */
+    operationId: string;
+    /**
+     * Status
+     *
+     * Operation lifecycle state
+     */
+    status: 'completed' | 'pending' | 'failed';
+    /**
+     * Command-specific result payload
+     */
+    result?: ReviewReportMappingResponse | null;
     /**
      * At
      *
@@ -15107,6 +16504,52 @@ export type OperationEnvelopeShareReportResponse = {
      * Command-specific result payload
      */
     result?: ShareReportResponse | null;
+    /**
+     * At
+     *
+     * ISO-8601 UTC timestamp
+     */
+    at: string;
+    /**
+     * Createdby
+     *
+     * User ID that initiated the operation
+     */
+    createdBy?: string | null;
+    /**
+     * Idempotentreplay
+     *
+     * True when this envelope came from the idempotency cache — the underlying command did not execute again. False on fresh executions.
+     */
+    idempotentReplay?: boolean;
+};
+
+/**
+ * OperationEnvelope[StandardizeReportResponse]
+ */
+export type OperationEnvelopeStandardizeReportResponse = {
+    /**
+     * Operation
+     *
+     * Kebab-case operation name
+     */
+    operation: string;
+    /**
+     * Operationid
+     *
+     * op_-prefixed ULID for audit and SSE correlation
+     */
+    operationId: string;
+    /**
+     * Status
+     *
+     * Operation lifecycle state
+     */
+    status: 'completed' | 'pending' | 'failed';
+    /**
+     * Command-specific result payload
+     */
+    result?: StandardizeReportResponse | null;
     /**
      * At
      *
@@ -17429,6 +18872,140 @@ export type PreviewReconcilingItemRequest = {
 };
 
 /**
+ * PreviewReportMappingRequest
+ *
+ * CQRS body for `POST /operations/preview-report-mapping`.
+ */
+export type PreviewReportMappingRequest = {
+    /**
+     * Mapping Id
+     *
+     * The mapping to read.
+     */
+    mapping_id: string;
+    /**
+     * Report Id
+     *
+     * A received report of the same company. With it, each line and each reported term carries its value in every period the report states, and the checks of a dry run are returned.
+     */
+    report_id?: string | null;
+    /**
+     * Period End
+     *
+     * The latest period to show. Defaults to the report's own.
+     */
+    period_end?: string | null;
+    /**
+     * Period Start
+     */
+    period_start?: string | null;
+    /**
+     * Unit
+     */
+    unit?: string | null;
+    /**
+     * Stated In
+     */
+    stated_in?: number | null;
+    /**
+     * Face Sections
+     */
+    face_sections?: Array<string>;
+};
+
+/**
+ * PreviewReportMappingResponse
+ *
+ * A company's mapping as a reviewer reads it.
+ */
+export type PreviewReportMappingResponse = {
+    /**
+     * Mapping Id
+     *
+     * The mapping read.
+     */
+    mapping_id: string;
+    /**
+     * Entity Id
+     *
+     * The company it is for.
+     */
+    entity_id: string;
+    /**
+     * Target Taxonomy Id
+     *
+     * The framework it maps into.
+     */
+    target_taxonomy_id: string;
+    /**
+     * Version
+     *
+     * Counts up each time the mapping is set.
+     */
+    version: number;
+    /**
+     * Status
+     *
+     * `draft` or `reviewed`.
+     */
+    status: string;
+    /**
+     * Suggested By
+     *
+     * What drafted the mapping, when it said (e.g. `ai`).
+     */
+    suggested_by?: string | null;
+    /**
+     * Reviewed By
+     *
+     * Who reviewed this version.
+     */
+    reviewed_by?: string | null;
+    /**
+     * Reviewed At
+     *
+     * When it was reviewed.
+     */
+    reviewed_at?: string | null;
+    /**
+     * Review Note
+     *
+     * What the reviewer wanted on record.
+     */
+    review_note?: string | null;
+    /**
+     * Periods
+     *
+     * The period ends shown, latest first.
+     */
+    periods?: Array<string>;
+    /**
+     * Rules
+     *
+     * Each framework line and total in statement order: its value by period; for a line, the reported terms that fill it, each with its sign and its own value by period, and any note; for a total, what the framework computes it from.
+     */
+    rules?: Array<MappingRuleView>;
+    /**
+     * Ties
+     *
+     * Totals the company reported that the framework also computes.
+     */
+    ties?: Array<MappingTie>;
+    /**
+     * By Period
+     *
+     * With a report: for each period shown, the checks of a dry run and the face values the mapping does not account for.
+     */
+    by_period?: Array<MappingPeriod>;
+    /**
+     * Problems
+     *
+     * What stops the latest period being relied on.
+     */
+    problems?: Array<string>;
+};
+
+/**
  * PreviewScheduleRequest
  *
  * A schedule's definition, generated without being kept.
@@ -19559,6 +21136,46 @@ export type ReportLineRow = {
 };
 
 /**
+ * ReportMappingResponse
+ */
+export type ReportMappingResponse = {
+    /**
+     * Mapping Id
+     *
+     * Pass it to `standardize-report`.
+     */
+    mapping_id: string;
+    /**
+     * Entity Id
+     */
+    entity_id: string;
+    /**
+     * Target Taxonomy Id
+     */
+    target_taxonomy_id: string;
+    /**
+     * Version
+     *
+     * Counts up each time the mapping is set.
+     */
+    version: number;
+    /**
+     * Status
+     *
+     * Always `draft`: a new version is unreviewed until a person reviews it.
+     */
+    status: string;
+    /**
+     * Rule Count
+     */
+    rule_count: number;
+    /**
+     * Arc Count
+     */
+    arc_count: number;
+};
+
+/**
  * ReportResponse
  *
  * Report definition summary — header metadata, no facts.
@@ -20162,6 +21779,66 @@ export type ResolvedReportInfo = {
 export type ResponseMode = 'auto' | 'sync' | 'async' | 'stream';
 
 /**
+ * ReviewReportMappingRequest
+ *
+ * CQRS body for `POST /operations/review-report-mapping`.
+ */
+export type ReviewReportMappingRequest = {
+    /**
+     * Mapping Id
+     *
+     * The mapping reviewed.
+     */
+    mapping_id: string;
+    /**
+     * Status
+     *
+     * `reviewed` records the review; `draft` takes one back.
+     */
+    status?: 'reviewed' | 'draft';
+    /**
+     * Note
+     *
+     * What the reviewer wants on record.
+     */
+    note?: string | null;
+};
+
+/**
+ * ReviewReportMappingResponse
+ */
+export type ReviewReportMappingResponse = {
+    /**
+     * Mapping Id
+     */
+    mapping_id: string;
+    /**
+     * Entity Id
+     */
+    entity_id: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Reviewed By
+     */
+    reviewed_by?: string | null;
+    /**
+     * Reviewed At
+     */
+    reviewed_at?: string | null;
+    /**
+     * Review Note
+     */
+    review_note?: string | null;
+};
+
+/**
  * RevokeReportShareOperation
  *
  * Withdraw a shared Report from one recipient graph.
@@ -20318,6 +21995,12 @@ export type RuleVariableLite = {
      * Element id the variable binds to directly. Set for schedule SumEquals rules over CoA-debit elements that have no qname; null otherwise.
      */
     variable_element_id?: string | null;
+    /**
+     * Fallback Value
+     *
+     * Value the variable takes when no fact binds it, e.g. 0 for the receivables in a quick ratio. Null means a missing fact leaves the rule unevaluated.
+     */
+    fallback_value?: number | null;
 };
 
 /**
@@ -21593,6 +23276,40 @@ export type SetReconciliationPolicyRequest = {
 };
 
 /**
+ * SetReportMappingRequest
+ *
+ * CQRS body for `POST /operations/set-report-mapping`.
+ */
+export type SetReportMappingRequest = {
+    /**
+     * Entity Id
+     *
+     * The company the mapping is for.
+     */
+    entity_id: string;
+    /**
+     * Target Taxonomy Id
+     *
+     * The framework it maps into.
+     */
+    target_taxonomy_id: string;
+    /**
+     * Rules
+     */
+    rules: Array<MappingRule>;
+    /**
+     * Ties
+     */
+    ties?: Array<MappingTie>;
+    /**
+     * Suggested By
+     *
+     * Who or what proposed the mapping.
+     */
+    suggested_by?: string | null;
+};
+
+/**
  * SetSelectedGraphRequest
  *
  * Request model for setting the user's selected graph.
@@ -21838,6 +23555,292 @@ export type SqlStatementResponse = {
      * Query execution time
      */
     execution_time_ms: number;
+};
+
+/**
+ * StandardizationCheck
+ *
+ * One check on a standardized period.
+ */
+export type StandardizationCheck = {
+    /**
+     * Check
+     *
+     * `no double count`, `footing` or `tie-back`.
+     */
+    check: string;
+    /**
+     * Ok
+     *
+     * Whether it holds, rounding allowed.
+     */
+    ok: boolean;
+    /**
+     * Detail
+     *
+     * What was compared.
+     */
+    detail: string;
+    /**
+     * Exact
+     *
+     * False when it holds only within rounding.
+     */
+    exact?: boolean | null;
+    /**
+     * Difference
+     *
+     * Computed less reported, where two values were compared.
+     */
+    difference?: number | null;
+};
+
+/**
+ * StandardizeReportRequest
+ *
+ * CQRS body for `POST /operations/standardize-report`.
+ */
+export type StandardizeReportRequest = {
+    /**
+     * Report Id
+     *
+     * The received report to standardize.
+     */
+    report_id: string;
+    /**
+     * Mapping Id
+     *
+     * The company's mapping (see `set-report-mapping`).
+     */
+    mapping_id: string;
+    /**
+     * Period End
+     *
+     * The period to standardize. Defaults to the report's own.
+     */
+    period_end?: string | null;
+    /**
+     * Period Start
+     *
+     * Start of the period for flows. Defaults to the year the report states.
+     */
+    period_start?: string | null;
+    /**
+     * Unit
+     *
+     * Currency code. Defaults to the report's own.
+     */
+    unit?: string | null;
+    /**
+     * Stated In
+     *
+     * The unit the report rounds to (1000000 for millions). Defaults to the precision most of the period's values state, and to 1 where none says. A check allows half of it for each value summed.
+     */
+    stated_in?: number | null;
+    /**
+     * Face Sections
+     *
+     * Names of the report's primary statements, for a report whose sections do not say which they are.
+     */
+    face_sections?: Array<string>;
+    /**
+     * Store With Failures
+     *
+     * Store the result even when a check fails.
+     */
+    store_with_failures?: boolean;
+    /**
+     * All Periods
+     *
+     * Also standardize each earlier period the report states, into the same stored report, one column per period. An earlier period is kept when the mapping fills at least one of the framework's statements whole; its checks are returned and do not stop the report being stored.
+     */
+    all_periods?: boolean;
+    /**
+     * Dry Run
+     *
+     * Check and report, storing nothing.
+     */
+    dry_run?: boolean;
+};
+
+/**
+ * StandardizeReportResponse
+ */
+export type StandardizeReportResponse = {
+    /**
+     * Dry Run
+     */
+    dry_run: boolean;
+    /**
+     * Report Id
+     *
+     * The standardized report, when one was stored.
+     */
+    report_id?: string | null;
+    /**
+     * Source Report Id
+     */
+    source_report_id: string;
+    /**
+     * Entity Id
+     */
+    entity_id: string;
+    /**
+     * Mapping Id
+     */
+    mapping_id: string;
+    /**
+     * Mapping Version
+     */
+    mapping_version: number;
+    /**
+     * Period Start
+     */
+    period_start: string | null;
+    /**
+     * Period End
+     */
+    period_end: string;
+    /**
+     * Unit
+     */
+    unit: string;
+    /**
+     * Lines
+     *
+     * Each framework line and total, with its value.
+     */
+    lines?: Array<FrameworkLine>;
+    /**
+     * Checks
+     */
+    checks?: Array<StandardizationCheck>;
+    /**
+     * Checks Held
+     */
+    checks_held?: number;
+    /**
+     * Coverage
+     *
+     * The report's face values by how the mapping accounts for them.
+     */
+    coverage?: {
+        [key: string]: number;
+    };
+    /**
+     * Left
+     *
+     * Face values the mapping does not account for.
+     */
+    left?: Array<UnaccountedValue>;
+    /**
+     * Problems
+     */
+    problems?: Array<string>;
+    /**
+     * Warnings
+     *
+     * Lines mapped or tied to that the received report itself does not foot. The result is still stored; the weak point is named.
+     */
+    warnings?: Array<string>;
+    /**
+     * Metrics
+     *
+     * The framework's metrics computed over the stored values for the period. Empty on a dry run and when nothing was stored.
+     */
+    metrics?: Array<MetricValue>;
+    /**
+     * Metrics Skipped
+     *
+     * Metrics not computed, each with the inputs it lacks.
+     */
+    metrics_skipped?: Array<MetricSkipped>;
+    /**
+     * Periods
+     *
+     * Each earlier period standardized with it (see `all_periods`): its lines, checks, coverage, what the mapping leaves, problems and warnings, and when stored its metrics. A check on a statement the period does not state is left out.
+     */
+    periods?: Array<StandardizedPeriod>;
+    /**
+     * Replaced Report Ids
+     */
+    replaced_report_ids?: Array<string>;
+};
+
+/**
+ * StandardizedPeriod
+ *
+ * An earlier period standardized with the report's own.
+ */
+export type StandardizedPeriod = {
+    /**
+     * Period Start
+     *
+     * Start of the period for flows.
+     */
+    period_start?: string | null;
+    /**
+     * Period End
+     *
+     * The period's last day.
+     */
+    period_end: string;
+    /**
+     * Lines
+     *
+     * Each framework line and total for the period.
+     */
+    lines?: Array<FrameworkLine>;
+    /**
+     * Checks
+     *
+     * The period's checks; one on a statement it does not state is left out.
+     */
+    checks?: Array<StandardizationCheck>;
+    /**
+     * Checks Held
+     *
+     * How many of the checks hold.
+     */
+    checks_held?: number;
+    /**
+     * Coverage
+     *
+     * The report's face values by how the mapping accounts for them.
+     */
+    coverage?: {
+        [key: string]: number;
+    };
+    /**
+     * Left
+     *
+     * Face values the mapping does not account for.
+     */
+    left?: Array<UnaccountedValue>;
+    /**
+     * Problems
+     *
+     * What stops the period being relied on.
+     */
+    problems?: Array<string>;
+    /**
+     * Warnings
+     *
+     * Mapped or tied lines the received report itself does not foot.
+     */
+    warnings?: Array<string>;
+    /**
+     * Metrics
+     *
+     * The framework's metrics, when stored.
+     */
+    metrics?: Array<MetricValue>;
+    /**
+     * Metrics Skipped
+     *
+     * Metrics not computed, with what each lacks.
+     */
+    metrics_skipped?: Array<MetricSkipped>;
 };
 
 /**
@@ -22649,6 +24652,12 @@ export type TaxonomyBlockElement = {
      */
     is_monetary?: boolean;
     /**
+     * Item Type
+     *
+     * Value domain of the element's facts (monetary | string | text_block | integer | ratio | percent | …). None falls back to `is_monetary`.
+     */
+    item_type?: string | null;
+    /**
      * Parent Qname
      */
     parent_qname?: string | null;
@@ -22718,6 +24727,12 @@ export type TaxonomyBlockElementRequest = {
      * True for dollar-denominated concepts.
      */
     is_monetary?: boolean;
+    /**
+     * Item Type
+     *
+     * Value domain of the concept's facts: 'monetary' | 'string' | 'date' | 'boolean' | 'shares' | 'decimal' | 'integer' | 'text_block' | 'ratio' | 'percent' | 'multiple' | 'days'. Null falls back to `is_monetary`.
+     */
+    item_type?: 'monetary' | 'string' | 'date' | 'boolean' | 'shares' | 'decimal' | 'integer' | 'text_block' | 'ratio' | 'percent' | 'multiple' | 'days' | null;
     /**
      * Description
      */
@@ -22950,7 +24965,7 @@ export type TaxonomyBlockRuleRequest = {
     /**
      * Variables
      *
-     * `$Variable` → qname bindings. Each entry is `{'variable_name': str, 'variable_qname': str}`.
+     * `$Variable` → qname bindings. Each entry is `{'variable_name': str, 'variable_qname': str}`, plus an optional numeric `fallback_value` a Derive rule uses when no fact binds the variable (e.g. 0 for an inventory the entity does not report).
      */
     variables?: Array<{
         [key: string]: unknown;
@@ -23351,6 +25366,39 @@ export type TransitionFilingStatusRequest = {
      * Target lifecycle state: `under_review` (submit a draft for review), `draft` (send it back), `archived` (take a filed report off the current list; it stays a record) or `filed` (unarchive). Filing a draft goes through `file-report` so audit fields land cleanly.
      */
     target_status: string;
+};
+
+/**
+ * UnaccountedValue
+ *
+ * A value on the face of the received report the mapping does not
+ * account for.
+ */
+export type UnaccountedValue = {
+    /**
+     * Element
+     *
+     * The reported element's qname.
+     */
+    element: string;
+    /**
+     * Name
+     *
+     * Its label in the report.
+     */
+    name?: string | null;
+    /**
+     * Value
+     *
+     * Its value for the period.
+     */
+    value: number;
+    /**
+     * Is Total
+     *
+     * Whether the report sums other lines into it.
+     */
+    is_total: boolean;
 };
 
 /**
@@ -39342,6 +41390,70 @@ export type CreateIssuerResponses = {
 
 export type CreateIssuerResponse = CreateIssuerResponses[keyof CreateIssuerResponses];
 
+export type CreateReportUploadData = {
+    body: CreateReportUploadRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboinvestor/{graph_id}/operations/create-report-upload';
+};
+
+export type CreateReportUploadErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type CreateReportUploadError = CreateReportUploadErrors[keyof CreateReportUploadErrors];
+
+export type CreateReportUploadResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopeCreateReportUploadResponse;
+};
+
+export type CreateReportUploadResponse2 = CreateReportUploadResponses[keyof CreateReportUploadResponses];
+
 export type IngestReportData = {
     body: IngestReportRequest;
     headers?: {
@@ -39405,3 +41517,387 @@ export type IngestReportResponses = {
 };
 
 export type IngestReportResponse2 = IngestReportResponses[keyof IngestReportResponses];
+
+export type SetReportMappingData = {
+    body: SetReportMappingRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboinvestor/{graph_id}/operations/set-report-mapping';
+};
+
+export type SetReportMappingErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type SetReportMappingError = SetReportMappingErrors[keyof SetReportMappingErrors];
+
+export type SetReportMappingResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopeReportMappingResponse;
+};
+
+export type SetReportMappingResponse = SetReportMappingResponses[keyof SetReportMappingResponses];
+
+export type StandardizeReportData = {
+    body: StandardizeReportRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboinvestor/{graph_id}/operations/standardize-report';
+};
+
+export type StandardizeReportErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type StandardizeReportError = StandardizeReportErrors[keyof StandardizeReportErrors];
+
+export type StandardizeReportResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopeStandardizeReportResponse;
+};
+
+export type StandardizeReportResponse2 = StandardizeReportResponses[keyof StandardizeReportResponses];
+
+export type AdjustReportData = {
+    body: AdjustReportRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboinvestor/{graph_id}/operations/adjust-report';
+};
+
+export type AdjustReportErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type AdjustReportError = AdjustReportErrors[keyof AdjustReportErrors];
+
+export type AdjustReportResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopeAdjustReportResponse;
+};
+
+export type AdjustReportResponse2 = AdjustReportResponses[keyof AdjustReportResponses];
+
+export type DisposeCheckData = {
+    body: DisposeCheckRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboinvestor/{graph_id}/operations/dispose-check';
+};
+
+export type DisposeCheckErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type DisposeCheckError = DisposeCheckErrors[keyof DisposeCheckErrors];
+
+export type DisposeCheckResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopeDisposeCheckResponse;
+};
+
+export type DisposeCheckResponse2 = DisposeCheckResponses[keyof DisposeCheckResponses];
+
+export type PreviewReportMappingData = {
+    body: PreviewReportMappingRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboinvestor/{graph_id}/operations/preview-report-mapping';
+};
+
+export type PreviewReportMappingErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type PreviewReportMappingError = PreviewReportMappingErrors[keyof PreviewReportMappingErrors];
+
+export type PreviewReportMappingResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopePreviewReportMappingResponse;
+};
+
+export type PreviewReportMappingResponse2 = PreviewReportMappingResponses[keyof PreviewReportMappingResponses];
+
+export type ReviewReportMappingData = {
+    body: ReviewReportMappingRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Graph Id
+         */
+        graph_id: string;
+    };
+    query?: never;
+    url: '/extensions/roboinvestor/{graph_id}/operations/review-report-mapping';
+};
+
+export type ReviewReportMappingErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: ErrorResponse;
+    /**
+     * Access denied
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Idempotency-Key conflict — key reused with different body
+     */
+    409: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type ReviewReportMappingError = ReviewReportMappingErrors[keyof ReviewReportMappingErrors];
+
+export type ReviewReportMappingResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationEnvelopeReviewReportMappingResponse;
+};
+
+export type ReviewReportMappingResponse2 = ReviewReportMappingResponses[keyof ReviewReportMappingResponses];
