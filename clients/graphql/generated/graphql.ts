@@ -9,6 +9,138 @@ export type ReportDownloadFormat =
 
 export type ReportLifecycle = 'ALL' | 'ARCHIVED' | 'CURRENT'
 
+export type GetInvestorAdjustedReportQueryVariables = Exact<{
+  reportId: string
+  periodEnd: string | null | undefined
+}>
+
+export type GetInvestorAdjustedReportQuery = {
+  adjustedReport: {
+    reportId: string
+    entityId: string
+    periodEnd: string
+    scenarioId: string | null
+    adjustmentId: string | null
+    notApplied: Array<string>
+    adjustments: Array<{
+      id: string
+      element: string
+      amount: number
+      reason: string | null
+      category: string | null
+      periodStart: string | null
+      createdBy: string | null
+      createdAt: string | null
+      suggestedBy: string | null
+      supersedes: string | null
+      supersededBy: string | null
+      withdrawnAt: string | null
+      withdrawnBy: string | null
+      acceptedBy: string | null
+      acceptedAt: string | null
+    }>
+    lines: Array<{
+      element: string
+      name: string | null
+      kind: string
+      reported: number
+      adjustment: number
+      adjusted: number
+      factId: string | null
+      reportedFactId: string
+      adjustmentIds: Array<string>
+      weights: Array<number>
+    }>
+    metrics: Array<{
+      element: string | null
+      name: string | null
+      reported: number | null
+      adjusted: number
+      factId: string
+      reportedFactId: string | null
+      formula: string | null
+      sourceFactIds: Array<string>
+    }>
+  } | null
+}
+
+export type GetInvestorCheckDispositionsQueryVariables = Exact<{
+  reportId: string
+}>
+
+export type GetInvestorCheckDispositionsQuery = {
+  checkDispositions: {
+    reportId: string
+    entityId: string
+    dispositionId: string | null
+    failing: number
+    disposed: number
+    accepted: number
+    checks: Array<{
+      total: string | null
+      calcGroup: string
+      section: string | null
+      message: string | null
+      tolerance: number | null
+      differences: unknown
+      holds: boolean | null
+      disposition: {
+        id: string
+        total: string | null
+        calcGroup: string
+        section: string | null
+        differences: unknown
+        category: string | null
+        reason: string | null
+        createdBy: string | null
+        createdAt: string | null
+        suggestedBy: string | null
+        supersedes: string | null
+        supersededBy: string | null
+        withdrawnAt: string | null
+        withdrawnBy: string | null
+        acceptedBy: string | null
+        acceptedAt: string | null
+      } | null
+    }>
+    dispositions: Array<{
+      id: string
+      total: string | null
+      calcGroup: string
+      section: string | null
+      differences: unknown
+      category: string | null
+      reason: string | null
+      createdBy: string | null
+      createdAt: string | null
+      suggestedBy: string | null
+      supersedes: string | null
+      supersededBy: string | null
+      withdrawnAt: string | null
+      withdrawnBy: string | null
+      acceptedBy: string | null
+      acceptedAt: string | null
+    }>
+  } | null
+}
+
+export type ListInvestorFrameworksQueryVariables = Exact<{ [key: string]: never }>
+
+export type ListInvestorFrameworksQuery = {
+  frameworks: {
+    frameworks: Array<{
+      id: string
+      name: string
+      version: string | null
+      lineCount: number
+      totalCount: number
+      mappingCount: number
+      statements: Array<{ id: string; name: string; blockType: string; elementCount: number }>
+      metricBlocks: Array<{ id: string; name: string; blockType: string; elementCount: number }>
+    }>
+  } | null
+}
+
 export type GetInvestorHoldingsQueryVariables = Exact<{
   portfolioId: string
 }>
@@ -169,6 +301,72 @@ export type ListInvestorPositionsQuery = {
   } | null
 }
 
+export type GetInvestorReportMappingQueryVariables = Exact<{
+  mappingId: string
+  reportId: string | null | undefined
+  faceSections: Array<string> | string | null | undefined
+}>
+
+export type GetInvestorReportMappingQuery = {
+  reportMapping: {
+    mappingId: string
+    entityId: string
+    targetTaxonomyId: string
+    version: number
+    status: string
+    suggestedBy: string | null
+    reviewedBy: string | null
+    reviewedAt: string | null
+    reviewNote: string | null
+    periods: Array<string>
+    problems: Array<string>
+    rules: Array<{
+      target: string
+      name: string | null
+      kind: string
+      values: unknown
+      absent: string | null
+      note: string | null
+      terms: Array<{ element: string; name: string | null; weight: number; values: unknown }>
+      remainder: { reported: string; of: string } | null
+      computedFrom: Array<{ element: string; weight: number }> | null
+    }>
+    ties: Array<{ target: string; reported: Array<{ element: string; weight: number }> }>
+    byPeriod: Array<{
+      periodEnd: string
+      checks: Array<{
+        check: string
+        ok: boolean
+        detail: string
+        exact: boolean | null
+        difference: number | null
+      }>
+      left: Array<{ element: string; name: string | null; value: number; isTotal: boolean }>
+    }>
+  } | null
+}
+
+export type ListInvestorReportMappingsQueryVariables = Exact<{
+  entityId: string | null | undefined
+  taxonomyId: string | null | undefined
+}>
+
+export type ListInvestorReportMappingsQuery = {
+  reportMappings: {
+    mappings: Array<{
+      mappingId: string
+      entityId: string
+      entityName: string | null
+      targetTaxonomyId: string
+      version: number
+      status: string
+      reviewedBy: string | null
+      reviewedAt: string | null
+      ruleCount: number
+    }>
+  } | null
+}
+
 export type ListInvestorSecuritiesQueryVariables = Exact<{
   entityId: string | null | undefined
   securityType: string | null | undefined
@@ -217,6 +415,48 @@ export type GetInvestorSecurityQuery = {
     outstandingShares: number | null
     createdAt: string
     updatedAt: string
+  } | null
+}
+
+export type GetInvestorStandardizationQueryVariables = Exact<{
+  reportId: string
+}>
+
+export type GetInvestorStandardizationQuery = {
+  standardization: {
+    reportId: string
+    entityId: string | null
+    periodEnd: string | null
+    sourceReportId: string | null
+    mappingId: string | null
+    mappingVersion: number | null
+    mappingStatus: string | null
+    targetTaxonomyId: string | null
+    targetVersion: string | null
+    coverage: unknown
+    problems: Array<string>
+    warnings: Array<string>
+    checks: Array<{
+      check: string
+      ok: boolean
+      detail: string
+      exact: boolean | null
+      difference: number | null
+    }>
+    left: Array<{ element: string; name: string | null; value: number; isTotal: boolean }>
+    earlierPeriods: Array<{
+      periodStart: string | null
+      periodEnd: string
+      problems: Array<string>
+      warnings: Array<string>
+      checks: Array<{
+        check: string
+        ok: boolean
+        detail: string
+        exact: boolean | null
+        difference: number | null
+      }>
+    }>
   } | null
 }
 
@@ -3284,6 +3524,307 @@ export const EventHandlerFieldsFragmentDoc = {
     },
   ],
 } as unknown as DocumentNode<EventHandlerFieldsFragment, unknown>
+export const GetInvestorAdjustedReportDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetInvestorAdjustedReport' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'reportId' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'periodEnd' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Date' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'adjustedReport' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'reportId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'reportId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'periodEnd' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'periodEnd' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'reportId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'entityId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'periodEnd' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'scenarioId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'adjustmentId' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'adjustments' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'element' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'amount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'category' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'periodStart' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'createdBy' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'suggestedBy' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'supersedes' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'supersededBy' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'withdrawnAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'withdrawnBy' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'acceptedBy' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'acceptedAt' } },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'lines' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'element' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'kind' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'reported' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'adjustment' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'adjusted' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'factId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'reportedFactId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'adjustmentIds' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'weights' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'notApplied' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'metrics' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'element' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'reported' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'adjusted' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'factId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'reportedFactId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'formula' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'sourceFactIds' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  GetInvestorAdjustedReportQuery,
+  GetInvestorAdjustedReportQueryVariables
+>
+export const GetInvestorCheckDispositionsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetInvestorCheckDispositions' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'reportId' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'checkDispositions' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'reportId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'reportId' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'reportId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'entityId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'dispositionId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'failing' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'disposed' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'accepted' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'checks' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'total' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'calcGroup' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'section' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'message' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'tolerance' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'differences' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'holds' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'disposition' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'total' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'calcGroup' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'section' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'differences' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'category' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'createdBy' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'suggestedBy' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'supersedes' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'supersededBy' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'withdrawnAt' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'withdrawnBy' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'acceptedBy' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'acceptedAt' } },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'dispositions' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'total' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'calcGroup' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'section' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'differences' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'category' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'createdBy' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'suggestedBy' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'supersedes' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'supersededBy' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'withdrawnAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'withdrawnBy' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'acceptedBy' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'acceptedAt' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  GetInvestorCheckDispositionsQuery,
+  GetInvestorCheckDispositionsQueryVariables
+>
+export const ListInvestorFrameworksDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ListInvestorFrameworks' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'frameworks' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'frameworks' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'version' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'statements' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'blockType' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'elementCount' } },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'metricBlocks' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'blockType' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'elementCount' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'lineCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'mappingCount' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ListInvestorFrameworksQuery, ListInvestorFrameworksQueryVariables>
 export const GetInvestorHoldingsDocument = {
   kind: 'Document',
   definitions: [
@@ -3750,6 +4291,261 @@ export const ListInvestorPositionsDocument = {
     },
   ],
 } as unknown as DocumentNode<ListInvestorPositionsQuery, ListInvestorPositionsQueryVariables>
+export const GetInvestorReportMappingDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetInvestorReportMapping' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'mappingId' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'reportId' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'faceSections' } },
+          type: {
+            kind: 'ListType',
+            type: {
+              kind: 'NonNullType',
+              type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'reportMapping' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'mappingId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'mappingId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'reportId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'reportId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'faceSections' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'faceSections' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'mappingId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'entityId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'targetTaxonomyId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'version' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'suggestedBy' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'reviewedBy' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'reviewedAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'reviewNote' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'periods' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'rules' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'target' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'kind' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'values' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'terms' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'element' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'weight' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'values' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'absent' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'note' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'remainder' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'reported' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'of' } },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'computedFrom' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'element' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'weight' } },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'ties' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'target' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'reported' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'element' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'weight' } },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'byPeriod' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'periodEnd' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'checks' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'check' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'ok' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'detail' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'exact' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'difference' } },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'left' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'element' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'value' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'isTotal' } },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'problems' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetInvestorReportMappingQuery, GetInvestorReportMappingQueryVariables>
+export const ListInvestorReportMappingsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ListInvestorReportMappings' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'entityId' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'taxonomyId' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'reportMappings' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'entityId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'entityId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'taxonomyId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'taxonomyId' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'mappings' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'mappingId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'entityId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'entityName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'targetTaxonomyId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'version' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'reviewedBy' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'reviewedAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'ruleCount' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  ListInvestorReportMappingsQuery,
+  ListInvestorReportMappingsQueryVariables
+>
 export const ListInvestorSecuritiesDocument = {
   kind: 'Document',
   definitions: [
@@ -3925,6 +4721,116 @@ export const GetInvestorSecurityDocument = {
     },
   ],
 } as unknown as DocumentNode<GetInvestorSecurityQuery, GetInvestorSecurityQueryVariables>
+export const GetInvestorStandardizationDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetInvestorStandardization' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'reportId' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'standardization' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'reportId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'reportId' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'reportId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'entityId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'periodEnd' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'sourceReportId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'mappingId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'mappingVersion' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'mappingStatus' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'targetTaxonomyId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'targetVersion' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'checks' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'check' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'ok' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'detail' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'exact' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difference' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'coverage' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'left' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'element' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'value' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isTotal' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'problems' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'warnings' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'earlierPeriods' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'periodStart' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'periodEnd' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'checks' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'check' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'ok' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'detail' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'exact' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'difference' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'problems' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'warnings' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  GetInvestorStandardizationQuery,
+  GetInvestorStandardizationQueryVariables
+>
 export const GetLedgerAccountRegisterDocument = {
   kind: 'Document',
   definitions: [

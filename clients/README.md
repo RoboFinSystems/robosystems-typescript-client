@@ -94,7 +94,16 @@ const drafts = await ledger.listPeriodDrafts(graphId, '2026-03')
 const closed = await ledger.closePeriod(graphId, '2026-03', { note: 'March close' })
 ```
 
-**InvestorClient:** portfolios and their positions through the Portfolio Block methods, securities, and holdings.
+**InvestorClient:** portfolios and their positions through the Portfolio Block methods, securities, and holdings; issuers and the reports they send (`createIssuer`, `createReportUpload`, `ingestReport`); and standardization, which reads every company in a framework the fund keeps:
+
+| Step                         | Writes                                                            | Reads                                                      |
+| ---------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------- |
+| Map a company to a framework | `setReportMapping`, `previewReportMapping`, `reviewReportMapping` | `listFrameworks`, `listReportMappings`, `getReportMapping` |
+| Standardize a report         | `standardizeReport` (`dry_run` stores nothing)                    | `getStandardization`                                       |
+| Adjust it                    | `adjustReport`                                                    | `getAdjustedReport`                                        |
+| Judge a total that fails     | `disposeCheck`                                                    | `getCheckDispositions`                                     |
+
+A framework is a taxonomy block of type `custom_ontology`. A mapping is per company and framework, and a draft until reviewed. `adjustReport` and `disposeCheck` called with only a `report_id` read what stands and write nothing; the adjusted read never changes what was reported.
 
 **LibraryClient:** read-only taxonomies, elements, arcs, structures and search. Pass `LIBRARY_GRAPH_ID` for the canonical library, or a tenant graph id to include that tenant's chart of accounts and custom taxonomies.
 
@@ -104,6 +113,17 @@ import { LIBRARY_GRAPH_ID, LibraryClient } from '@robosystems/client/library'
 
 const investor = new InvestorClient({ baseUrl: 'https://api.robosystems.ai', token: apiKey })
 const holdings = await investor.getHoldings(graphId, portfolioId)
+
+const mapping = await investor.setReportMapping(graphId, { entity_id, target_taxonomy_id, rules })
+const preview = await investor.previewReportMapping(graphId, {
+  mapping_id: mapping.mapping_id,
+  report_id: reportId,
+})
+await investor.reviewReportMapping(graphId, { mapping_id: mapping.mapping_id, status: 'reviewed' })
+const standardized = await investor.standardizeReport(graphId, {
+  report_id: reportId,
+  mapping_id: mapping.mapping_id,
+})
 
 const library = new LibraryClient({ baseUrl: 'https://api.robosystems.ai', token: apiKey })
 const matches = await library.searchLibraryElements(LIBRARY_GRAPH_ID, 'revenue', { limit: 20 })

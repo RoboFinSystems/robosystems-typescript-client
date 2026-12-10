@@ -32,6 +32,19 @@ function envelopeResponse<T>(
   })
 }
 
+/** URL of the first request the facade sent. */
+function requestUrl(mockFetch: ReturnType<typeof vi.fn>): string {
+  const [input] = mockFetch.mock.calls[0]
+  return input instanceof Request ? input.url : String(input)
+}
+
+/** JSON body of the first request the facade sent (REST or GraphQL). */
+async function requestBody(mockFetch: ReturnType<typeof vi.fn>): Promise<any> {
+  const [input, init] = mockFetch.mock.calls[0]
+  if (input instanceof Request) return input.clone().json()
+  return JSON.parse(init.body as string)
+}
+
 const sampleBlockResult = {
   id: 'port_new',
   name: 'New Fund',
@@ -332,6 +345,469 @@ describe('InvestorClient', () => {
     })
   })
 
+  describe('ingestReport by reference', () => {
+    it('names an uploaded file by upload_id', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('ingest-report', { dry_run: false, report_id: 'rep_1', fact_count: 40 })
+      )
+      const result = await client.ingestReport('graph_1', {
+        entity_id: 'ent_new',
+        upload_id: 'upl_1',
+      })
+      const body = await requestBody(mockFetch)
+      expect(body).toEqual({ entity_id: 'ent_new', upload_id: 'upl_1' })
+      expect(result.report_id).toBe('rep_1')
+    })
+  })
+
+  describe('createReportUpload', () => {
+    it('returns the upload id and the command that sends the file', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('create-report-upload', {
+          upload_id: 'upl_1',
+          upload_url: 'https://storage.example.com/upl_1',
+          content_type: 'application/gzip',
+          expires_in: 3600,
+          upload_command: 'curl -X PUT ...',
+        })
+      )
+      const upload = await client.createReportUpload('graph_1', {
+        file_name: 'report.holon.jsonld.gz',
+      })
+      expect(requestUrl(mockFetch)).toBe(
+        'http://localhost:8000/extensions/roboinvestor/graph_1/operations/create-report-upload'
+      )
+      expect(await requestBody(mockFetch)).toEqual({ file_name: 'report.holon.jsonld.gz' })
+      expect(upload.upload_id).toBe('upl_1')
+    })
+  })
+
+  // ── Standardization (writes) ────────────────────────────────────────
+
+  describe('setReportMapping', () => {
+    it('POSTs the rules and returns the stored draft', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('set-report-mapping', {
+          mapping_id: 'map_1',
+          entity_id: 'ent_1',
+          target_taxonomy_id: 'tax_fw',
+          version: 1,
+          status: 'draft',
+          rule_count: 1,
+          arc_count: 2,
+        })
+      )
+      const body = {
+        entity_id: 'ent_1',
+        target_taxonomy_id: 'tax_fw',
+        rules: [{ target: 'fw:Revenue', terms: [{ element: 'acme:Sales', weight: 1 }] }],
+      }
+      const mapping = await client.setReportMapping('graph_1', body as any)
+      expect(requestUrl(mockFetch)).toBe(
+        'http://localhost:8000/extensions/roboinvestor/graph_1/operations/set-report-mapping'
+      )
+      expect(await requestBody(mockFetch)).toEqual(body)
+      expect(mapping.status).toBe('draft')
+      expect(mapping.version).toBe(1)
+    })
+  })
+
+  describe('previewReportMapping', () => {
+    it('returns the mapping as a reviewer reads it', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('preview-report-mapping', {
+          mapping_id: 'map_1',
+          entity_id: 'ent_1',
+          target_taxonomy_id: 'tax_fw',
+          version: 1,
+          status: 'draft',
+          periods: ['2026-09-30'],
+          rules: [],
+          by_period: [],
+        })
+      )
+      const preview = await client.previewReportMapping('graph_1', {
+        mapping_id: 'map_1',
+        report_id: 'rep_1',
+      })
+      expect(requestUrl(mockFetch)).toBe(
+        'http://localhost:8000/extensions/roboinvestor/graph_1/operations/preview-report-mapping'
+      )
+      expect(await requestBody(mockFetch)).toEqual({ mapping_id: 'map_1', report_id: 'rep_1' })
+      expect(preview.periods).toEqual(['2026-09-30'])
+    })
+  })
+
+  describe('reviewReportMapping', () => {
+    it('records the review and returns who made it', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('review-report-mapping', {
+          mapping_id: 'map_1',
+          entity_id: 'ent_1',
+          version: 1,
+          status: 'reviewed',
+          reviewed_by: 'user_1',
+          reviewed_at: '2026-10-01T00:00:00Z',
+          review_note: 'Read against the Q3 package',
+        })
+      )
+      const review = await client.reviewReportMapping('graph_1', {
+        mapping_id: 'map_1',
+        status: 'reviewed',
+        note: 'Read against the Q3 package',
+      })
+      expect(requestUrl(mockFetch)).toBe(
+        'http://localhost:8000/extensions/roboinvestor/graph_1/operations/review-report-mapping'
+      )
+      expect(review.status).toBe('reviewed')
+      expect(review.reviewed_by).toBe('user_1')
+    })
+  })
+
+  describe('standardizeReport', () => {
+    it('forwards dry_run and returns the checks and metrics', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('standardize-report', {
+          dry_run: true,
+          report_id: null,
+          source_report_id: 'rep_1',
+          entity_id: 'ent_1',
+          mapping_id: 'map_1',
+          mapping_version: 1,
+          period_start: '2026-07-01',
+          period_end: '2026-09-30',
+          unit: 'USD',
+          checks: [{ check: 'identities', ok: true }],
+          metrics: [{ element: 'fw:GrossMargin', value: 0.4 }],
+        })
+      )
+      const result = await client.standardizeReport('graph_1', {
+        report_id: 'rep_1',
+        mapping_id: 'map_1',
+        dry_run: true,
+      })
+      expect(requestUrl(mockFetch)).toBe(
+        'http://localhost:8000/extensions/roboinvestor/graph_1/operations/standardize-report'
+      )
+      expect(await requestBody(mockFetch)).toEqual({
+        report_id: 'rep_1',
+        mapping_id: 'map_1',
+        dry_run: true,
+      })
+      expect(result.dry_run).toBe(true)
+      expect(result.report_id).toBeNull()
+      expect(result.checks).toHaveLength(1)
+      expect(result.metrics).toHaveLength(1)
+    })
+  })
+
+  describe('adjustReport', () => {
+    const standing = {
+      report_id: 'rep_std',
+      entity_id: 'ent_1',
+      period_end: '2026-09-30',
+      adjustment_id: null,
+      adjustments: [],
+      lines: [],
+      metrics: [],
+    }
+
+    it('records an adjustment on one line', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('adjust-report', { ...standing, adjustment_id: 'adj_1' })
+      )
+      const body = {
+        report_id: 'rep_std',
+        element: 'fw:OperatingExpenses',
+        amount: -250000,
+        reason: 'One-time legal settlement',
+        category: 'non_recurring',
+      }
+      const result = await client.adjustReport('graph_1', body)
+      expect(requestUrl(mockFetch)).toBe(
+        'http://localhost:8000/extensions/roboinvestor/graph_1/operations/adjust-report'
+      )
+      expect(await requestBody(mockFetch)).toEqual(body)
+      expect(result.adjustment_id).toBe('adj_1')
+    })
+
+    it('sends only the report id to read what stands', async () => {
+      mockFetch.mockResolvedValueOnce(envelopeResponse('adjust-report', standing))
+      const result = await client.adjustReport('graph_1', { report_id: 'rep_std' })
+      expect(await requestBody(mockFetch)).toEqual({ report_id: 'rep_std' })
+      expect(result.adjustment_id).toBeNull()
+    })
+  })
+
+  describe('disposeCheck', () => {
+    it('records a judgement on a failing total', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('dispose-check', {
+          report_id: 'rep_1',
+          entity_id: 'ent_1',
+          disposition_id: 'disp_1',
+          failing: 1,
+          disposed: 1,
+          accepted: 0,
+        })
+      )
+      const body = {
+        report_id: 'rep_1',
+        total: 'acme:TotalAssets',
+        category: 'rounding' as const,
+        reason: 'Stated in thousands',
+      }
+      const result = await client.disposeCheck('graph_1', body)
+      expect(requestUrl(mockFetch)).toBe(
+        'http://localhost:8000/extensions/roboinvestor/graph_1/operations/dispose-check'
+      )
+      expect(await requestBody(mockFetch)).toEqual(body)
+      expect(result.disposition_id).toBe('disp_1')
+      expect(result.disposed).toBe(1)
+    })
+
+    it('sends only the report id to read the failing checks', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('dispose-check', {
+          report_id: 'rep_1',
+          entity_id: 'ent_1',
+          disposition_id: null,
+          failing: 2,
+          disposed: 0,
+          accepted: 0,
+        })
+      )
+      const result = await client.disposeCheck('graph_1', { report_id: 'rep_1' })
+      expect(await requestBody(mockFetch)).toEqual({ report_id: 'rep_1' })
+      expect(result.failing).toBe(2)
+    })
+  })
+
+  // ── Standardization (reads) ─────────────────────────────────────────
+
+  describe('listFrameworks', () => {
+    it('returns the frameworks the graph holds', async () => {
+      mockFetch.mockResolvedValueOnce(
+        gqlResponse({
+          frameworks: {
+            frameworks: [
+              {
+                id: 'tax_fw',
+                name: 'Fund Framework',
+                version: '1',
+                statements: [
+                  { id: 'str_is', name: 'Income', blockType: 'income_statement', elementCount: 12 },
+                ],
+                metricBlocks: [],
+                lineCount: 10,
+                totalCount: 2,
+                mappingCount: 3,
+              },
+            ],
+          },
+        })
+      )
+      const result = await client.listFrameworks('graph_1')
+      expect(requestUrl(mockFetch)).toBe('http://localhost:8000/extensions/graph_1/graphql')
+      expect(result?.frameworks[0].statements[0].blockType).toBe('income_statement')
+      expect(result?.frameworks[0].mappingCount).toBe(3)
+    })
+  })
+
+  describe('listReportMappings', () => {
+    const empty = gqlResponse({ reportMappings: { mappings: [] } })
+
+    it('forwards the entity and framework filters as GraphQL variables', async () => {
+      mockFetch.mockResolvedValueOnce(empty)
+      await client.listReportMappings('graph_1', { entityId: 'ent_1', taxonomyId: 'tax_fw' })
+      expect((await requestBody(mockFetch)).variables).toEqual({
+        entityId: 'ent_1',
+        taxonomyId: 'tax_fw',
+      })
+    })
+
+    it('sends null filters by default and returns the list', async () => {
+      mockFetch.mockResolvedValueOnce(
+        gqlResponse({
+          reportMappings: {
+            mappings: [
+              {
+                mappingId: 'map_1',
+                entityId: 'ent_1',
+                entityName: 'ACME',
+                targetTaxonomyId: 'tax_fw',
+                version: 2,
+                status: 'reviewed',
+                reviewedBy: 'user_1',
+                reviewedAt: '2026-10-01T00:00:00Z',
+                ruleCount: 14,
+              },
+            ],
+          },
+        })
+      )
+      const result = await client.listReportMappings('graph_1')
+      expect((await requestBody(mockFetch)).variables).toEqual({
+        entityId: null,
+        taxonomyId: null,
+      })
+      expect(result?.mappings[0].status).toBe('reviewed')
+    })
+  })
+
+  describe('getReportMapping', () => {
+    it('returns null when the mapping is not found', async () => {
+      mockFetch.mockResolvedValueOnce(gqlResponse({ reportMapping: null }))
+      expect(await client.getReportMapping('graph_1', 'missing')).toBeNull()
+      expect((await requestBody(mockFetch)).variables).toEqual({
+        mappingId: 'missing',
+        reportId: null,
+        faceSections: null,
+      })
+    })
+
+    it('forwards the report and face sections and returns the mapping', async () => {
+      mockFetch.mockResolvedValueOnce(
+        gqlResponse({
+          reportMapping: {
+            mappingId: 'map_1',
+            entityId: 'ent_1',
+            targetTaxonomyId: 'tax_fw',
+            version: 1,
+            status: 'draft',
+            periods: ['2026-09-30'],
+            rules: [],
+            ties: [],
+            byPeriod: [],
+            problems: [],
+          },
+        })
+      )
+      const mapping = await client.getReportMapping('graph_1', 'map_1', {
+        reportId: 'rep_1',
+        faceSections: ['Balance Sheet'],
+      })
+      expect((await requestBody(mockFetch)).variables).toEqual({
+        mappingId: 'map_1',
+        reportId: 'rep_1',
+        faceSections: ['Balance Sheet'],
+      })
+      expect(mapping?.status).toBe('draft')
+    })
+  })
+
+  describe('getStandardization', () => {
+    it('returns null for a report that was not standardized', async () => {
+      mockFetch.mockResolvedValueOnce(gqlResponse({ standardization: null }))
+      expect(await client.getStandardization('graph_1', 'rep_1')).toBeNull()
+    })
+
+    it('returns how the standardized report was made', async () => {
+      mockFetch.mockResolvedValueOnce(
+        gqlResponse({
+          standardization: {
+            reportId: 'rep_std',
+            entityId: 'ent_1',
+            periodEnd: '2026-09-30',
+            sourceReportId: 'rep_1',
+            mappingId: 'map_1',
+            mappingVersion: 1,
+            mappingStatus: 'reviewed',
+            targetTaxonomyId: 'tax_fw',
+            targetVersion: '1',
+            checks: [
+              { check: 'identities', ok: true, detail: null, exact: true, difference: null },
+            ],
+            left: [],
+            problems: [],
+            warnings: [],
+            earlierPeriods: [],
+          },
+        })
+      )
+      const record = await client.getStandardization('graph_1', 'rep_std')
+      expect((await requestBody(mockFetch)).variables).toEqual({ reportId: 'rep_std' })
+      expect(record?.sourceReportId).toBe('rep_1')
+      expect(record?.checks[0].ok).toBe(true)
+    })
+  })
+
+  describe('getAdjustedReport', () => {
+    const adjusted = gqlResponse({
+      adjustedReport: {
+        reportId: 'rep_std',
+        entityId: 'ent_1',
+        periodEnd: '2026-09-30',
+        scenarioId: 'scn_1',
+        adjustmentId: null,
+        adjustments: [],
+        lines: [
+          {
+            element: 'fw:OperatingExpenses',
+            name: 'Operating expenses',
+            kind: 'line',
+            reported: 1000000,
+            adjustment: -250000,
+            adjusted: 750000,
+          },
+        ],
+        notApplied: [],
+        metrics: [],
+      },
+    })
+
+    it('returns each line reported and adjusted', async () => {
+      mockFetch.mockResolvedValueOnce(adjusted)
+      const report = await client.getAdjustedReport('graph_1', 'rep_std')
+      expect((await requestBody(mockFetch)).variables).toEqual({
+        reportId: 'rep_std',
+        periodEnd: null,
+      })
+      expect(report?.lines[0].reported).toBe(1000000)
+      expect(report?.lines[0].adjusted).toBe(750000)
+    })
+
+    it('forwards periodEnd as a GraphQL variable', async () => {
+      mockFetch.mockResolvedValueOnce(adjusted)
+      await client.getAdjustedReport('graph_1', 'rep_std', { periodEnd: '2026-06-30' })
+      expect((await requestBody(mockFetch)).variables).toEqual({
+        reportId: 'rep_std',
+        periodEnd: '2026-06-30',
+      })
+    })
+  })
+
+  describe('getCheckDispositions', () => {
+    it('returns the failing checks and what stands on each', async () => {
+      mockFetch.mockResolvedValueOnce(
+        gqlResponse({
+          checkDispositions: {
+            reportId: 'rep_1',
+            entityId: 'ent_1',
+            dispositionId: null,
+            failing: 1,
+            disposed: 1,
+            accepted: 0,
+            checks: [
+              {
+                total: 'acme:TotalAssets',
+                calcGroup: 'Balance Sheet',
+                section: 'Balance Sheet',
+                holds: true,
+                disposition: { id: 'disp_1', category: 'rounding', reason: 'Stated in thousands' },
+              },
+            ],
+            dispositions: [],
+          },
+        })
+      )
+      const result = await client.getCheckDispositions('graph_1', 'rep_1')
+      expect((await requestBody(mockFetch)).variables).toEqual({ reportId: 'rep_1' })
+      expect(result?.failing).toBe(1)
+      expect(result?.checks[0].disposition?.category).toBe('rounding')
+    })
+  })
+
   // ── Positions (read-only) ───────────────────────────────────────────
 
   describe('listPositions', () => {
@@ -472,6 +948,33 @@ describe('InvestorClient writes', () => {
         'update-security',
         () => c.updateSecurity('graph_1', 'sec_1', { name: 'X' }),
       ],
+      [
+        'Create report upload',
+        'create-report-upload',
+        () => c.createReportUpload('graph_1', { file_name: 'r.holon.jsonld' }),
+      ],
+      [
+        'Set report mapping',
+        'set-report-mapping',
+        () => c.setReportMapping('graph_1', { entity_id: 'e', target_taxonomy_id: 't', rules: [] }),
+      ],
+      [
+        'Preview report mapping',
+        'preview-report-mapping',
+        () => c.previewReportMapping('graph_1', { mapping_id: 'map_1' }),
+      ],
+      [
+        'Review report mapping',
+        'review-report-mapping',
+        () => c.reviewReportMapping('graph_1', { mapping_id: 'map_1' }),
+      ],
+      [
+        'Standardize report',
+        'standardize-report',
+        () => c.standardizeReport('graph_1', { report_id: 'rep_1', mapping_id: 'map_1' }),
+      ],
+      ['Adjust report', 'adjust-report', () => c.adjustReport('graph_1', { report_id: 'rep_1' })],
+      ['Dispose check', 'dispose-check', () => c.disposeCheck('graph_1', { report_id: 'rep_1' })],
     ])('%s throws a readable error instead of a TypeError', async (label, op, call) => {
       mockFetch.mockResolvedValueOnce(envelopeResponse(op, null))
       await expect(call()).rejects.toThrow(`${label}: operation envelope had no result`)
