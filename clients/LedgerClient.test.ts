@@ -1302,6 +1302,8 @@ describe('LedgerClient', () => {
             catchUpSequence: [],
             closeableNow: true,
             blockers: [],
+            scheduleMismatchCount: 1,
+            scheduleMismatchSample: ['Prepaid Insurance: ledger 1200.00, schedules 1100.00'],
             lastCloseAt: null,
             initializedAt: '2026-01-01T00:00:00Z',
             lastSyncAt: null,
@@ -1312,6 +1314,12 @@ describe('LedgerClient', () => {
       const cal = await client.getFiscalCalendar('graph_1')
       expect(cal?.closedThrough).toBe('2026-02')
       expect(cal?.closeableNow).toBe(true)
+      expect(cal?.scheduleMismatchCount).toBe(1)
+      expect(cal?.scheduleMismatchSample).toEqual([
+        'Prepaid Insurance: ledger 1200.00, schedules 1100.00',
+      ])
+      const init = mockFetch.mock.calls[0][1] as RequestInit
+      expect(JSON.parse(init.body as string).query).toContain('scheduleMismatchSample')
     })
   })
 
@@ -2227,6 +2235,47 @@ describe('LedgerClient', () => {
       ])
       const req = mockFetch.mock.calls[0][0] as Request
       expect(JSON.parse(await req.text()).allow_unreconciled_accounts).toBe(true)
+    })
+
+    it('closes over a schedule difference alone and reads it off the calendar', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('close-period', {
+          period: '2026-08',
+          entries_posted: 0,
+          target_auto_advanced: false,
+          fiscal_calendar: {
+            ...fiscalCalendar,
+            schedule_mismatch_count: 1,
+            schedule_mismatch_sample: ['Prepaid Insurance: ledger 1200.00, schedules 1100.00'],
+          },
+        })
+      )
+      const result = await client.closePeriod('graph_1', '2026-08', {
+        allowScheduleMismatches: true,
+      })
+      expect(result.fiscalCalendar.scheduleMismatchCount).toBe(1)
+      expect(result.fiscalCalendar.scheduleMismatchSample).toEqual([
+        'Prepaid Insurance: ledger 1200.00, schedules 1100.00',
+      ])
+      const body = JSON.parse(await (mockFetch.mock.calls[0][0] as Request).text())
+      expect(body.allow_schedule_mismatches).toBe(true)
+      expect(body).not.toHaveProperty('allow_unreconciled_accounts')
+    })
+
+    it('leaves the schedule override off the close unless it is set', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('close-period', {
+          period: '2026-08',
+          entries_posted: 0,
+          target_auto_advanced: false,
+          fiscal_calendar: fiscalCalendar,
+        })
+      )
+      const result = await client.closePeriod('graph_1', '2026-08')
+      expect(result.fiscalCalendar.scheduleMismatchCount).toBe(0)
+      expect(result.fiscalCalendar.scheduleMismatchSample).toEqual([])
+      const body = JSON.parse(await (mockFetch.mock.calls[0][0] as Request).text())
+      expect(body).not.toHaveProperty('allow_schedule_mismatches')
     })
 
     it('names what holds the group close and carries its override', async () => {

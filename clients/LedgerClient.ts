@@ -600,6 +600,8 @@ interface RawFiscalCalendar {
   unposted_source_event_sample?: string[]
   unreconciled_account_count?: number
   unreconciled_account_sample?: string[]
+  schedule_mismatch_count?: number
+  schedule_mismatch_sample?: string[]
   unmapped_account_count?: number
   unmapped_account_sample?: string[]
   held_bank_line_count?: number
@@ -839,9 +841,16 @@ export interface ClosePeriodOptions extends EntityScopeOptions {
    * Close despite a reconciliation the close waits on that is not
    * reconciled for the period, or was never compared for it. Prefer
    * `refreshReconciliations` and clearing what it reports. The override is
-   * recorded in the close audit note.
+   * recorded in the close audit note. Also lifts a schedule difference.
    */
   allowUnreconciledAccounts?: boolean
+  /**
+   * Close despite an account that differs from what its schedules say (a
+   * balance that predates them, say). Lifts that alone: every
+   * reconciliation is still required, where `allowUnreconciledAccounts`
+   * lifts both. The override is recorded in the close audit note.
+   */
+  allowScheduleMismatches?: boolean
   /**
    * On the consolidation entity, whose close is the group's: close despite a
    * residual or intercompany disagreement left unexplained. Its difference
@@ -2946,6 +2955,7 @@ export class LedgerClient {
       allow_unposted_source_events: options?.allowUnpostedSourceEvents,
       allow_unexplained_residuals: options?.allowUnexplainedResiduals,
       allow_held_bank_lines: options?.allowHeldBankLines,
+      allow_schedule_mismatches: options?.allowScheduleMismatches,
     }
     const envelope = await this.callOperation('Close period', (o) =>
       closePeriod({ ...o, path: { graph_id: graphId }, body })
@@ -4380,6 +4390,8 @@ function rawFiscalCalendarToCamel(raw: RawFiscalCalendar): LedgerFiscalCalendar 
     unpostedSourceEventSample: raw.unposted_source_event_sample ?? [],
     unreconciledAccountCount: raw.unreconciled_account_count ?? 0,
     unreconciledAccountSample: raw.unreconciled_account_sample ?? [],
+    scheduleMismatchCount: raw.schedule_mismatch_count ?? 0,
+    scheduleMismatchSample: raw.schedule_mismatch_sample ?? [],
     unmappedAccountCount: raw.unmapped_account_count ?? 0,
     unmappedAccountSample: raw.unmapped_account_sample ?? [],
     heldBankLineCount: raw.held_bank_line_count ?? 0,

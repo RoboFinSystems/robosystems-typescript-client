@@ -363,6 +363,12 @@ export type ListInvestorReportMappingsQuery = {
       reviewedBy: string | null
       reviewedAt: string | null
       ruleCount: number
+      standardizedReports: Array<{
+        reportId: string
+        sourceReportId: string | null
+        periodEnd: string | null
+        mappingVersion: number | null
+      }>
     }>
   } | null
 }
@@ -428,6 +434,7 @@ export type GetInvestorStandardizationQuery = {
     entityId: string | null
     periodEnd: string | null
     sourceReportId: string | null
+    sourceMissing: boolean
     mappingId: string | null
     mappingVersion: number | null
     mappingStatus: string | null
@@ -1580,6 +1587,8 @@ export type GetLedgerFiscalCalendarQuery = {
     unpostedSourceEventSample: Array<string>
     unreconciledAccountCount: number
     unreconciledAccountSample: Array<string>
+    scheduleMismatchCount: number
+    scheduleMismatchSample: Array<string>
     unmappedAccountCount: number
     unmappedAccountSample: Array<string>
     heldBankLineCount: number
@@ -4532,6 +4541,19 @@ export const ListInvestorReportMappingsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'reviewedBy' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'reviewedAt' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'ruleCount' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'standardizedReports' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'reportId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'sourceReportId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'periodEnd' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'mappingVersion' } },
+                          ],
+                        },
+                      },
                     ],
                   },
                 },
@@ -4758,6 +4780,7 @@ export const GetInvestorStandardizationDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'entityId' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'periodEnd' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'sourceReportId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'sourceMissing' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'mappingId' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'mappingVersion' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'mappingStatus' } },
@@ -7631,6 +7654,8 @@ export const GetLedgerFiscalCalendarDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'unpostedSourceEventSample' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'unreconciledAccountCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'unreconciledAccountSample' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'scheduleMismatchCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'scheduleMismatchSample' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'unmappedAccountCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'unmappedAccountSample' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'heldBankLineCount' } },

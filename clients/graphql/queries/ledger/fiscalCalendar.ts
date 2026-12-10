@@ -48,6 +48,8 @@ export const GET_FISCAL_CALENDAR = gql`
       unpostedSourceEventSample
       unreconciledAccountCount
       unreconciledAccountSample
+      scheduleMismatchCount
+      scheduleMismatchSample
       unmappedAccountCount
       unmappedAccountSample
       heldBankLineCount

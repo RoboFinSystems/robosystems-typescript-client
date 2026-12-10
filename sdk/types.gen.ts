@@ -2416,6 +2416,12 @@ export type ClosePeriodOperation = {
      */
     allow_unreconciled_accounts?: boolean;
     /**
+     * Allow Schedule Mismatches
+     *
+     * Override the schedule gate only: close even though an account's ledger balance differs from what its schedules say (schedule_mismatches), as when a balance predates its schedules. Every reconciliation the close waits on is still required, which allow_unreconciled_accounts would lift as well. Each difference is recorded in the close audit note.
+     */
+    allow_schedule_mismatches?: boolean;
+    /**
      * Allow Held Bank Lines
      *
      * Override the held-bank-line gate — close even though bank lines a sync held out of an earlier, closed month (dated there, arriving after it closed) are still undecided. Each is recorded as decided by this close and stops blocking; none posts. Prefer reopening the month they are dated in, which gives them back to classify and commit. The override is recorded in the close audit note.
@@ -8406,7 +8412,7 @@ export type FiscalCalendarResponse = {
     /**
      * Schedule Mismatch Count
      *
-     * Accounts a schedule carries a balance on (a prepaid, accumulated depreciation, an asset's cost, a loan) whose ledger balance at the period end, as the close will leave it, differs to the cent from what the schedules say. Correct the books or the schedule (preview-reconciliations with method 'schedule_register' shows each side), or close over them knowingly with allow_unreconciled_accounts. An account with a schedule reconciliation the close already waits on, or one released with set-reconciliation-policy, is left to that reconciliation.
+     * Accounts a schedule carries a balance on (a prepaid, accumulated depreciation, an asset's cost, a loan) whose ledger balance at the period end, as the close will leave it, differs to the cent from what the schedules say. Correct the books or the schedule (preview-reconciliations with method 'schedule_register' shows each side), give the account a schedule reconciliation the close waits on, or close over them knowingly with allow_schedule_mismatches. An account with a schedule reconciliation the close already waits on, or one released with set-reconciliation-policy, is left to that reconciliation.
      */
     schedule_mismatch_count?: number;
     /**
@@ -10247,6 +10253,12 @@ export type IngestReportResponse = {
      * Earlier ingests for the same entity, period end and kind, now replaced.
      */
     replaced_report_ids?: Array<string>;
+    /**
+     * Stale Standardized Report Ids
+     *
+     * Standardized reports made from a report this ingest replaced. They keep the values of the replaced report until it is standardized again.
+     */
+    stale_standardized_report_ids?: Array<string>;
     /**
      * Unplaced Concepts
      *
