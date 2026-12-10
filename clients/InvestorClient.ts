@@ -6,7 +6,9 @@
  * High-level facade for the RoboInvestor domain: portfolios (via the
  * Portfolio Block molecule), securities (Master Data CRUD), positions
  * (folded into Portfolio Block writes), and portfolio holdings
- * aggregation. Same hybrid transport pattern as `LedgerClient`:
+ * aggregation, and standardization: a company's received report mapped
+ * into a framework the fund keeps, then adjusted and its failing checks
+ * disposed. Same hybrid transport pattern as `LedgerClient`:
  *
  * - **Reads** go through GraphQL at `/extensions/{graph_id}/graphql`.
  * - **Writes** go through named operations at
@@ -25,44 +27,77 @@
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core'
 import { ClientError } from 'graphql-request'
 import {
+  adjustReport,
   createIssuer,
   createPortfolioBlock,
+  createReportUpload,
   createSecurity,
   deletePortfolioBlock,
   deleteSecurity,
+  disposeCheck,
   ingestReport,
+  previewReportMapping,
+  reviewReportMapping,
+  setReportMapping,
+  standardizeReport,
   updatePortfolioBlock,
   updateSecurity,
 } from '../sdk/sdk.gen'
 import type {
+  AdjustReportRequest,
+  AdjustReportResponse,
   CreateIssuerRequest,
   CreatePortfolioBlockRequest,
+  CreateReportUploadRequest,
+  CreateReportUploadResponse,
   CreateSecurityRequest,
   DeletePortfolioBlockOperation,
+  DisposeCheckRequest,
+  DisposeCheckResponse,
   IngestReportRequest,
   IngestReportResponse,
   IssuerResponse,
   PortfolioBlockPortfolioPatch,
   PortfolioBlockPositions,
+  PreviewReportMappingRequest,
+  PreviewReportMappingResponse,
+  ReportMappingResponse,
+  ReviewReportMappingRequest,
+  ReviewReportMappingResponse,
+  SetReportMappingRequest,
+  StandardizeReportRequest,
+  StandardizeReportResponse,
   UpdatePortfolioBlockOperation,
   UpdateSecurityOperation,
 } from '../sdk/types.gen'
 import type { TokenProvider } from './graphql/client'
 import { GraphQLClientCache, toGraphQLError } from './graphql/client'
 import {
+  GetInvestorAdjustedReportDocument,
+  GetInvestorCheckDispositionsDocument,
   GetInvestorHoldingsDocument,
   GetInvestorPortfolioBlockDocument,
   GetInvestorPositionDocument,
+  GetInvestorReportMappingDocument,
   GetInvestorSecurityDocument,
+  GetInvestorStandardizationDocument,
+  ListInvestorFrameworksDocument,
   ListInvestorPortfoliosDocument,
   ListInvestorPositionsDocument,
+  ListInvestorReportMappingsDocument,
   ListInvestorSecuritiesDocument,
+  type GetInvestorAdjustedReportQuery,
+  type GetInvestorCheckDispositionsQuery,
   type GetInvestorHoldingsQuery,
   type GetInvestorPortfolioBlockQuery,
   type GetInvestorPositionQuery,
+  type GetInvestorReportMappingQuery,
   type GetInvestorSecurityQuery,
+  type GetInvestorStandardizationQuery,
+  type ListInvestorFrameworksQuery,
   type ListInvestorPortfoliosQuery,
   type ListInvestorPositionsQuery,
+  type ListInvestorReportMappingsQuery,
   type ListInvestorSecuritiesQuery,
 } from './graphql/generated/graphql'
 import {
@@ -98,6 +133,23 @@ export type InvestorPosition = NonNullable<GetInvestorPositionQuery['position']>
 export type InvestorHoldings = NonNullable<GetInvestorHoldingsQuery['holdings']>
 export type InvestorEntityHolding = InvestorHoldings['holdings'][number]
 export type InvestorHeldSecurity = InvestorEntityHolding['securities'][number]
+
+export type InvestorFrameworkList = NonNullable<ListInvestorFrameworksQuery['frameworks']>
+export type InvestorFramework = InvestorFrameworkList['frameworks'][number]
+
+export type InvestorReportMappingList = NonNullable<
+  ListInvestorReportMappingsQuery['reportMappings']
+>
+export type InvestorReportMappingSummary = InvestorReportMappingList['mappings'][number]
+export type InvestorReportMapping = NonNullable<GetInvestorReportMappingQuery['reportMapping']>
+
+export type InvestorStandardization = NonNullable<
+  GetInvestorStandardizationQuery['standardization']
+>
+export type InvestorAdjustedReport = NonNullable<GetInvestorAdjustedReportQuery['adjustedReport']>
+export type InvestorCheckDispositions = NonNullable<
+  GetInvestorCheckDispositionsQuery['checkDispositions']
+>
 
 // ── Client ──────────────────────────────────────────────────────────────
 
@@ -312,15 +364,32 @@ export class InvestorClient {
   /**
    * Load a report a company sent onto its entity. The body names the
    * `entity_id` and gives the report as exactly one of `holon`, `tavi` or
-   * `report` (rows read from a PDF or a workbook). Set `dry_run` to check it
-   * and write nothing. A report that does not check is refused with each
-   * reason.
+   * `report` (rows read from a PDF or a workbook), or names it: by
+   * `upload_id` (a file uploaded with `createReportUpload`) or by `filing`
+   * (a listed company's filing). Set `dry_run` to check it and write
+   * nothing. A report that does not check is refused with each reason.
    */
   async ingestReport(graphId: string, body: IngestReportRequest): Promise<IngestReportResponse> {
     const envelope = await this.callOperation('Ingest report', (o) =>
       ingestReport({ ...o, path: { graph_id: graphId }, body })
     )
     return this.requireResult('Ingest report', envelope.result) as IngestReportResponse
+  }
+
+  /**
+   * Start uploading a report file too large to pass as text. Returns an
+   * `upload_id` and an `upload_command` that sends the file straight to
+   * storage; run it, then call `ingestReport` with the `upload_id`. This
+   * call records nothing.
+   */
+  async createReportUpload(
+    graphId: string,
+    body: CreateReportUploadRequest
+  ): Promise<CreateReportUploadResponse> {
+    const envelope = await this.callOperation('Create report upload', (o) =>
+      createReportUpload({ ...o, path: { graph_id: graphId }, body })
+    )
+    return this.requireResult('Create report upload', envelope.result) as CreateReportUploadResponse
   }
 
   /** Update a security's metadata. Only provided fields are applied. */
@@ -350,6 +419,216 @@ export class InvestorClient {
       deleteSecurity({ ...o, path: { graph_id: graphId }, body: { security_id: securityId } })
     )
     return envelope.result ?? { deleted: true }
+  }
+
+  // ── Standardization (writes) ────────────────────────────────────────
+
+  /**
+   * Store how one company's reported lines map into a framework. A mapping
+   * is per company and framework; setting it again replaces the earlier one
+   * and counts its version up. It is a draft until reviewed
+   * (`reviewReportMapping`).
+   */
+  async setReportMapping(
+    graphId: string,
+    body: SetReportMappingRequest
+  ): Promise<ReportMappingResponse> {
+    const envelope = await this.callOperation('Set report mapping', (o) =>
+      setReportMapping({ ...o, path: { graph_id: graphId }, body })
+    )
+    return this.requireResult('Set report mapping', envelope.result) as ReportMappingResponse
+  }
+
+  /**
+   * Read a mapping as a reviewer needs it, storing nothing: each framework
+   * line with the reported lines that fill it. With a `report_id`, each line
+   * also carries its values and the checks of a dry run for each period.
+   */
+  async previewReportMapping(
+    graphId: string,
+    body: PreviewReportMappingRequest
+  ): Promise<PreviewReportMappingResponse> {
+    const envelope = await this.callOperation('Preview report mapping', (o) =>
+      previewReportMapping({ ...o, path: { graph_id: graphId }, body })
+    )
+    return this.requireResult(
+      'Preview report mapping',
+      envelope.result
+    ) as PreviewReportMappingResponse
+  }
+
+  /**
+   * Record a person's review of a mapping: `reviewed`, or back to `draft`,
+   * with an optional note. The review is of this version; setting the
+   * mapping again starts a new, unreviewed one.
+   */
+  async reviewReportMapping(
+    graphId: string,
+    body: ReviewReportMappingRequest
+  ): Promise<ReviewReportMappingResponse> {
+    const envelope = await this.callOperation('Review report mapping', (o) =>
+      reviewReportMapping({ ...o, path: { graph_id: graphId }, body })
+    )
+    return this.requireResult(
+      'Review report mapping',
+      envelope.result
+    ) as ReviewReportMappingResponse
+  }
+
+  /**
+   * Project a received report through its company's mapping into the
+   * framework. A result that passes is stored as a second report, in the
+   * framework's names; the call returns its checks and metrics. Set
+   * `dry_run` to see the result and store nothing.
+   */
+  async standardizeReport(
+    graphId: string,
+    body: StandardizeReportRequest
+  ): Promise<StandardizeReportResponse> {
+    const envelope = await this.callOperation('Standardize report', (o) =>
+      standardizeReport({ ...o, path: { graph_id: graphId }, body })
+    )
+    return this.requireResult('Standardize report', envelope.result) as StandardizeReportResponse
+  }
+
+  /**
+   * Record an analyst's adjustment on one line of a standardized report:
+   * an amount, a reason and a category. Nothing reported is changed; the
+   * adjusted values and metrics are returned beside the reported ones.
+   * Called with only a `report_id`, it reads what stands and writes nothing.
+   */
+  async adjustReport(graphId: string, body: AdjustReportRequest): Promise<AdjustReportResponse> {
+    const envelope = await this.callOperation('Adjust report', (o) =>
+      adjustReport({ ...o, path: { graph_id: graphId }, body })
+    )
+    return this.requireResult('Adjust report', envelope.result) as AdjustReportResponse
+  }
+
+  /**
+   * Record a judgement on a total a received report states that does not
+   * foot: a category and a reason. It changes no number; the check still
+   * fails, and reads as looked at. Called with only a `report_id`, it reads
+   * the failing checks and what stands on each, and writes nothing.
+   */
+  async disposeCheck(graphId: string, body: DisposeCheckRequest): Promise<DisposeCheckResponse> {
+    const envelope = await this.callOperation('Dispose check', (o) =>
+      disposeCheck({ ...o, path: { graph_id: graphId }, body })
+    )
+    return this.requireResult('Dispose check', envelope.result) as DisposeCheckResponse
+  }
+
+  // ── Standardization (reads) ─────────────────────────────────────────
+
+  /**
+   * List the frameworks this graph holds. A framework is a taxonomy block
+   * of type `custom_ontology`: the statements and metrics the fund reads
+   * every company in.
+   */
+  async listFrameworks(graphId: string): Promise<InvestorFrameworkList | null> {
+    return this.gqlQuery(
+      graphId,
+      ListInvestorFrameworksDocument,
+      {},
+      'List frameworks',
+      (data) => data.frameworks
+    )
+  }
+
+  /**
+   * List report mappings, optionally for one company (`entityId`) or one
+   * framework (`taxonomyId`). A mapping is per company and framework.
+   */
+  async listReportMappings(
+    graphId: string,
+    options?: { entityId?: string; taxonomyId?: string }
+  ): Promise<InvestorReportMappingList | null> {
+    return this.gqlQuery(
+      graphId,
+      ListInvestorReportMappingsDocument,
+      {
+        entityId: options?.entityId ?? null,
+        taxonomyId: options?.taxonomyId ?? null,
+      },
+      'List report mappings',
+      (data) => data.reportMappings
+    )
+  }
+
+  /**
+   * Get one mapping with its rules and ties. With `reportId`, each line
+   * carries its values and each period its checks, as a dry run would find
+   * them. Nothing is stored.
+   */
+  async getReportMapping(
+    graphId: string,
+    mappingId: string,
+    options?: { reportId?: string; faceSections?: string[] }
+  ): Promise<InvestorReportMapping | null> {
+    return this.gqlQuery(
+      graphId,
+      GetInvestorReportMappingDocument,
+      {
+        mappingId,
+        reportId: options?.reportId ?? null,
+        faceSections: options?.faceSections ?? null,
+      },
+      'Get report mapping',
+      (data) => data.reportMapping
+    )
+  }
+
+  /**
+   * Get what a standardized report was made from: the received report, the
+   * mapping and framework versions, its checks and what was left. Returns
+   * null for a report that was not made by standardization.
+   */
+  async getStandardization(
+    graphId: string,
+    reportId: string
+  ): Promise<InvestorStandardization | null> {
+    return this.gqlQuery(
+      graphId,
+      GetInvestorStandardizationDocument,
+      { reportId },
+      'Get standardization',
+      (data) => data.standardization
+    )
+  }
+
+  /**
+   * Get a standardized report with its adjustments applied: each line and
+   * metric reported and adjusted, side by side. The adjusted read never
+   * changes what was reported. `periodEnd` picks one period of the report.
+   */
+  async getAdjustedReport(
+    graphId: string,
+    reportId: string,
+    options?: { periodEnd?: string }
+  ): Promise<InvestorAdjustedReport | null> {
+    return this.gqlQuery(
+      graphId,
+      GetInvestorAdjustedReportDocument,
+      { reportId, periodEnd: options?.periodEnd ?? null },
+      'Get adjusted report',
+      (data) => data.adjustedReport
+    )
+  }
+
+  /**
+   * Get a received report's totals that do not foot, each with the
+   * disposition standing on it and whether that still holds.
+   */
+  async getCheckDispositions(
+    graphId: string,
+    reportId: string
+  ): Promise<InvestorCheckDispositions | null> {
+    return this.gqlQuery(
+      graphId,
+      GetInvestorCheckDispositionsDocument,
+      { reportId },
+      'Get check dispositions',
+      (data) => data.checkDispositions
+    )
   }
 
   // ── Positions (reads only — writes folded into Portfolio Block) ─────
