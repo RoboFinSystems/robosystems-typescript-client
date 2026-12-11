@@ -2177,6 +2177,8 @@ export type GetLedgerMappedTrialBalanceQueryVariables = Exact<{
 export type GetLedgerMappedTrialBalanceQuery = {
   mappedTrialBalance: {
     mappingId: string
+    totalDebits: number
+    totalCredits: number
     rows: Array<{
       reportingElementId: string
       qname: string
@@ -2186,6 +2188,7 @@ export type GetLedgerMappedTrialBalanceQuery = {
       totalDebits: number
       totalCredits: number
       netBalance: number
+      partOf: string | null
     }>
   } | null
 }
@@ -9261,6 +9264,8 @@ export const GetLedgerMappedTrialBalanceDocument = {
               kind: 'SelectionSet',
               selections: [
                 { kind: 'Field', name: { kind: 'Name', value: 'mappingId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalDebits' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCredits' } },
                 {
                   kind: 'Field',
                   name: { kind: 'Name', value: 'rows' },
@@ -9275,6 +9280,7 @@ export const GetLedgerMappedTrialBalanceDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'totalDebits' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'totalCredits' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'netBalance' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'partOf' } },
                     ],
                   },
                 },
