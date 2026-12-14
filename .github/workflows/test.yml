@@ -66,3 +66,27 @@ jobs:
       - name: Typecheck the Packed Tarball as a Consumer
         run: bash scripts/check-package.sh
 
+
+  # Records the change class on every pull request, whoever opened it, and for
+  # code changes requests the automated review and waits for it. Standard
+  # changes (dependency bumps, manifests, docs) ride the test gate alone. The
+  # action is shared from the platform repository; see its action.yml for the
+  # path rule. This package is published for integrators to install: this is
+  # the documented second reader that stands in for a human approver in a
+  # single-maintainer repository. Generated output is reviewed like any other
+  # code; nothing here is exempted.
+  change-classification:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Classify the change and request the review
+        uses: RoboFinSystems/robosystems/.github/actions/classify-change@main
+        with:
+          pr_number: ${{ github.event.pull_request.number }}
+          github_token: ${{ github.token }}
+          review_token: ${{ secrets.ACTIONS_TOKEN }}
