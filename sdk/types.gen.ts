@@ -1114,7 +1114,7 @@ export type AssertedMetricLite = {
     /**
      * Unit
      *
-     * Fact unit — 'USD' for monetary, 'days' for days, else 'pure'.
+     * Fact unit as stored: the observation's own, or the default its concept's item type implies.
      */
     unit: string;
     /**
@@ -2795,7 +2795,7 @@ export type ComputedMetricLite = {
     /**
      * Unit
      *
-     * Fact unit — 'USD' for monetary, 'days' for days, else 'pure'.
+     * Fact unit, derived from the operands' units: USD over USD is pure, USD times pure is USD, USD over shares is USD/shares.
      */
     unit: string;
     /**
@@ -2910,7 +2910,7 @@ export type ConnectionProviderInfo = {
      *
      * Provider identifier
      */
-    provider: 'quickbooks' | 'external' | 'mercury' | 'plaid';
+    provider: 'quickbooks' | 'external' | 'mercury' | 'plaid' | 'netsuite';
     /**
      * Display Name
      *
@@ -3591,7 +3591,7 @@ export type CreateConnectionRequest = {
      *
      * Connection provider type
      */
-    provider: 'quickbooks' | 'external' | 'mercury' | 'plaid';
+    provider: 'quickbooks' | 'external' | 'mercury' | 'plaid' | 'netsuite';
     /**
      * Entity Id
      *
@@ -3602,6 +3602,7 @@ export type CreateConnectionRequest = {
     external_config?: ExternalConnectionConfig | null;
     mercury_config?: MercuryConnectionConfig | null;
     plaid_config?: PlaidConnectionConfig | null;
+    netsuite_config?: NetSuiteConnectionConfig | null;
 };
 
 /**
@@ -3664,7 +3665,7 @@ export type CreateDocumentUploadOp = {
  * The new entity is a subsidiary of `parent_entity_id`, default the group
  * parent, and keeps its own books: give it a chart next
  * (`initialize-chart-of-accounts` with `entity_id`) and a calendar
- * (`initialize-fiscal-calendar`, or the `initialize` operation (REST)), then
+ * (`initialize-fiscal-calendar`), then
  * name it with `entity_id` on any ledger operation.
  * A graph created without an entity gets this one as its group parent.
  * There is no cap on entities in a graph; capacity is the tier's.
@@ -4268,9 +4269,7 @@ export type CreateIssuerRequest = {
  * Create one CoA → reporting-concept mapping edge.
  *
  * This is the iterative, AI-assisted craft path. Each call adds a single
- * association to the target mapping structure; for bulk AI-assisted
- * mapping, which runs in the background, use the `auto-map-elements`
- * operation (REST). Reject duplicates: if
+ * association to the target mapping structure. Reject duplicates: if
  * the (from, to, type) tuple already exists, the call returns 409.
  */
 export type CreateMappingAssociationOperation = {
@@ -4419,7 +4418,7 @@ export type CreateReportRequest = {
     /**
      * Mapping Id
      *
-     * Mapping structure that rolls up the tenant's chart of accounts to the taxonomy's reporting concepts. Its associations are created one at a time with `create-mapping-association`, or in bulk in the background by the `auto-map-elements` operation (REST).
+     * Mapping structure that rolls up the tenant's chart of accounts to the taxonomy's reporting concepts. Its associations are created one at a time with `create-mapping-association`.
      */
     mapping_id: string;
     /**
@@ -4752,13 +4751,7 @@ export type CreateSubgraphRequest = {
      */
     description?: string | null;
     /**
-     * Schema Extensions
-     *
-     * Schema extensions to include (inherits from parent by default)
-     */
-    schema_extensions?: Array<string>;
-    /**
-     * Type of subgraph: 'static' (parent's base + extensions), 'knowledge' (knowledge-only schema), or 'empty' (bare database, no schema).
+     * Which tables the subgraph starts with: 'static' (the parent's base schema and extensions), 'knowledge' (the knowledge schema only), or 'empty' (no tables; define your own).
      */
     subgraph_type?: SubgraphType;
     /**
@@ -4772,7 +4765,7 @@ export type CreateSubgraphRequest = {
     /**
      * Fork Parent
      *
-     * If true, copy all data from parent graph to create a 'fork'
+     * If true, copy all data from parent graph to create a 'fork'. Only a 'static' subgraph can be forked: 'knowledge' and 'empty' start without the parent's tables, and the request is refused.
      */
     fork_parent?: boolean;
 };
@@ -7743,8 +7736,10 @@ export type FactLite = {
     period_type: string;
     /**
      * Unit
+     *
+     * The fact's unit as stored: a currency code (USD), pure, shares, or a prefixed measure (rsx:Star), optionally divided (USD/shares). Null for Nonnumeric facts, which carry no unit.
      */
-    unit?: string;
+    unit?: string | null;
     /**
      * Fact Scope
      *
@@ -12689,6 +12684,12 @@ export type MetricObservation = {
      * Observed value.
      */
     value: number;
+    /**
+     * Unit
+     *
+     * The observation's unit of measure. Omit it for the default the concept's item type implies (USD for monetary, pure otherwise). The item type bounds what is accepted: a monetary concept takes an ISO 4217 code (EUR), shares takes xbrli:shares, a ratio, percent or multiple takes xbrli:pure, and a count (integer or decimal) takes xbrli:pure, a measure under your own extension prefix (rsx:Star), a Unit Type Registry measure, or one measure divided by another (USD/rsx:Signup).
+     */
+    unit?: string | null;
 };
 
 /**
@@ -12944,6 +12945,74 @@ export type MutationAuditListResponse = {
 };
 
 /**
+ * NetSuiteConnectionConfig
+ *
+ * NetSuite connection configuration.
+ *
+ * NetSuite keeps the group parent's books, as QuickBooks does. With
+ * `credential_source: oauth` (the default) the connection is created
+ * `pending_oauth`: a user signs in to the account through `oauth/init` and
+ * the callback, which stores that user's grant and starts the first sync.
+ * With `env` (only on deployments that turn on
+ * `NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED`) the deployment's own
+ * integration credentials (the `NETSUITE_*` secrets) are proven against the
+ * account at once and the connection is `connected`. Either way it mirrors the books (`shadow`) until its write
+ * policy is changed. No secret travels in this request.
+ *
+ * `journal_fields` and `line_fields` give values for fields an account makes
+ * mandatory (a department, a custom segment), sent on every journal the
+ * write-back posts.
+ */
+export type NetSuiteConnectionConfig = {
+    /**
+     * Account Id
+     *
+     * The NetSuite account id, as in the account's URLs (a sandbox's ends in `_SB1`, or `-sb1` in a host name). Required with `env`. With `oauth` it may be omitted: the user then signs in at NetSuite's shared login and the account they choose is taken from the callback, as a QuickBooks company is.
+     */
+    account_id?: string | null;
+    /**
+     * Subsidiary Id
+     *
+     * OneWorld: the internal id of the one subsidiary to load, which must keep USD books. Required when the account has more than one non-elimination subsidiary: the sync refuses until it is set.
+     */
+    subsidiary_id?: string | null;
+    /**
+     * Accounting Book Id
+     *
+     * Multi-Book Accounting: the internal id of the book to load. Omit on an account with one book.
+     */
+    accounting_book_id?: string | null;
+    /**
+     * Credential Source
+     *
+     * `oauth`: a user signs in to NetSuite and consents (authorization code grant with PKCE). `env`: this deployment's own `NETSUITE_*` credentials.
+     */
+    credential_source?: 'oauth' | 'env';
+    /**
+     * Client Id
+     *
+     * `oauth` only: the client id of the account's integration record, when it is not the deployment's `NETSUITE_OAUTH_CLIENT_ID`. A public client has no secret.
+     */
+    client_id?: string | null;
+    /**
+     * Journal Fields
+     *
+     * Write-back: list fields the account requires on every journal, as field script id → internal id of the value (e.g. a mandatory department or custom segment).
+     */
+    journal_fields?: {
+        [key: string]: unknown | string;
+    };
+    /**
+     * Line Fields
+     *
+     * Write-back: list fields the account requires on every journal line, as field script id → internal id of the value.
+     */
+    line_fields?: {
+        [key: string]: unknown | string;
+    };
+};
+
+/**
  * OAuthCallbackRequest
  *
  * OAuth callback parameters.
@@ -12964,7 +13033,7 @@ export type OAuthCallbackRequest = {
     /**
      * Realm Id
      *
-     * QuickBooks-specific realm ID
+     * QuickBooks: the realm ID. NetSuite: the `company` the redirect returns (the account id).
      */
     realm_id?: string | null;
     /**
@@ -29643,7 +29712,7 @@ export type ListConnectionsData = {
          *
          * Filter by provider type
          */
-        provider?: 'quickbooks' | 'external' | 'mercury' | 'plaid' | null;
+        provider?: 'quickbooks' | 'external' | 'mercury' | 'plaid' | 'netsuite' | null;
     };
     url: '/v1/graphs/{graph_id}/connections';
 };
