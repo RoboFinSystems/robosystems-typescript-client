@@ -1698,7 +1698,7 @@ export type GetInformationBlockQuery = {
       periodStart: string | null
       periodEnd: string
       periodType: string
-      unit: string
+      unit: string | null
       factScope: string
       factSetId: string | null
       provenance: unknown
@@ -1849,7 +1849,7 @@ export type GetInformationBlockWindowedQuery = {
       periodStart: string | null
       periodEnd: string
       periodType: string
-      unit: string
+      unit: string | null
       factScope: string
       factSetId: string | null
       provenance: unknown
@@ -2000,7 +2000,7 @@ export type ListInformationBlocksQuery = {
       periodStart: string | null
       periodEnd: string
       periodType: string
-      unit: string
+      unit: string | null
       factScope: string
       factSetId: string | null
       provenance: unknown
@@ -2601,7 +2601,7 @@ export type GetLedgerReportPackageQuery = {
           periodStart: string | null
           periodEnd: string
           periodType: string
-          unit: string
+          unit: string | null
           factScope: string
           factSetId: string | null
           provenance: unknown
