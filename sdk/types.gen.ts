@@ -902,10 +902,6 @@ export type AlterSubgraphTableOp = {
  */
 export type AnalyticalStatementFactRow = {
     /**
-     * Canonical Concept
-     */
-    canonical_concept?: string | null;
-    /**
      * Qname
      */
     qname: string;
@@ -4861,7 +4857,7 @@ export type CreateViewRequest = {
     /**
      * Canonical Concepts
      *
-     * Canonical concept names (e.g., 'revenue', 'net_income'). Matches all mapped qnames. Shared repositories only.
+     * Plain concept names (e.g., 'revenue', 'net_income'). Each is answered from the standardized (`rs-gaap`) rows, and from the company's own tags where it has no standardized value; `source` on each fact says which. An unknown name is refused with the list of names. Shared repositories only.
      */
     canonical_concepts?: Array<string>;
     /**
@@ -4885,13 +4881,13 @@ export type CreateViewRequest = {
     /**
      * Form
      *
-     * Filter by SEC filing form type (e.g., '10-K', '10-Q'). Shared repositories only.
+     * Filter by SEC filing form type (e.g., '10-K', '10-Q'). A standardized (`rs-gaap`) value is matched by the filing it was read from. Shared repositories only.
      */
     form?: string | null;
     /**
      * Fiscal Year
      *
-     * Filter by fiscal year (e.g., 2024). Shared repositories only.
+     * Filter by fiscal year (e.g., 2024): the year the filing gives itself. A standardized (`rs-gaap`) value asked for without `form` uses the calendar year its fiscal year ends in, which can be one later than the filer's own name for it when the year ends in January or February. Shared repositories only.
      */
     fiscal_year?: number | null;
     /**
@@ -7773,7 +7769,7 @@ export type FactRecord = {
     /**
      * Element Id
      *
-     * Element qname (e.g., 'us-gaap:Assets')
+     * Element qname (e.g., 'us-gaap:Assets'). A value added from several standardized rows names them all, joined by ' + '.
      */
     element_id: string;
     /**
@@ -7836,6 +7832,42 @@ export type FactRecord = {
      * When the close stamped the value (ISO 8601); set with 'as_closed'.
      */
     stamped_at?: string | null;
+    /**
+     * Concept
+     *
+     * The entry of `canonical_concepts` this value answers; null for a value asked for by element.
+     */
+    concept?: string | null;
+    /**
+     * Source
+     *
+     * Shared repositories only. 'standardized' for a value on a standardized (`rs-gaap`) row, 'filed' for the figure as the company tagged it.
+     */
+    source?: string | null;
+    /**
+     * Rows Added
+     *
+     * The standardized rows summed into this value, when it is more than one.
+     */
+    rows_added?: Array<string> | null;
+    /**
+     * Filed As
+     *
+     * The company's own tags behind a standardized value. Null when they could not be traced in full, as for a total built from other totals.
+     */
+    filed_as?: Array<string> | null;
+    /**
+     * Basis
+     *
+     * How a standardized value was reached (e.g. 'stated', 'placed', 'derived').
+     */
+    basis?: string | null;
+    /**
+     * Check Status
+     *
+     * Whether a standardized total agrees with the rows under it (e.g. 'holds'); null when there was nothing to check.
+     */
+    check_status?: string | null;
 };
 
 /**
@@ -7976,7 +8008,7 @@ export type FileInfo = {
     /**
      * File Format
      *
-     * File format (parquet, csv, etc.)
+     * File format (parquet)
      */
     file_format: string;
     /**
@@ -8767,7 +8799,7 @@ export type GetFileInfoResponse = {
     /**
      * File Format
      *
-     * File format (parquet, csv, etc.)
+     * File format (parquet)
      */
     file_format: string;
     /**
@@ -26916,6 +26948,24 @@ export type ViewMetadata = {
      * True when more facts matched than `limit` allowed. The returned facts are the most recent by period; narrow the filters or raise `limit` to see the rest.
      */
     truncated?: boolean;
+    /**
+     * Elements Not Found
+     *
+     * Requested elements and concepts that no returned fact is on, for any entity or period asked for. Empty when the result was truncated, since the facts left out may have been on them.
+     */
+    elements_not_found?: Array<string>;
+    /**
+     * Fiscal Year Note
+     *
+     * How `fiscal_year` was read for standardized (`rs-gaap`) elements, when that can differ from the year the filing gives itself.
+     */
+    fiscal_year_note?: string | null;
+    /**
+     * Source Note
+     *
+     * Set when a concept's values come from both sources, standardized rows and the companies' own tags: what to check before comparing them.
+     */
+    source_note?: string | null;
     /**
      * On a ledger's graph, whether the graph is current with the books; null on shared repositories, which are not rebuilt from a ledger.
      */
