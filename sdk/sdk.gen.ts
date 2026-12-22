@@ -73,7 +73,7 @@ export const resendVerificationEmail = <ThrowOnError extends boolean = false>(op
 /**
  * Verify Email
  *
- * Verify email address with token from email link. Returns JWT for auto-login.
+ * Verify email address with token from email link, while signed in to the account. Without a session for that account it returns 403 and the token stays usable. Returns a renewed JWT.
  */
 export const verifyEmail = <ThrowOnError extends boolean = false>(options: Options<VerifyEmailData, ThrowOnError>): RequestResult<VerifyEmailResponses, VerifyEmailErrors, ThrowOnError> => (options.client ?? client).post<VerifyEmailResponses, VerifyEmailErrors, ThrowOnError>({
     url: '/v1/auth/email/verify',
@@ -3129,7 +3129,7 @@ export const unblockSourceGraph = <ThrowOnError extends boolean = false>(options
 /**
  * Build Fact Grid
  *
- * Queries LadybugDB `Fact` nodes by element qnames, with filters for periods and entities. Returns deduplicated facts plus the aspects they span — arranging them into a table is the consumer's job, since collapsing cells safely requires the full aspect signature. Works on both roboledger tenant graphs (post-materialization) and the SEC shared repository. Canonical concepts and the form and fiscal-period filters exist on shared repositories only: a ledger's graph carries none of them, and a query by them there is refused rather than answered with nothing.
+ * Queries LadybugDB `Fact` nodes by element qnames or, on a shared repository, by plain concepts such as `revenue`, with filters for periods and entities. Returns deduplicated facts plus the aspects they span — arranging them into a table is the consumer's job, since collapsing cells safely requires the full aspect signature. Works on both roboledger tenant graphs (post-materialization) and the SEC shared repository. Canonical concepts and the form and fiscal-period filters exist on shared repositories only: a ledger's graph carries none of them, and a query by them there is refused rather than answered with nothing.
  *
  * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
  */
