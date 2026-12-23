@@ -2572,6 +2572,12 @@ export type CompleteDocumentUploadOp = {
      * Optional folder
      */
     folder?: string | null;
+    /**
+     * Search
+     *
+     * Index the file's pages for search. Off by default: the file is stored and read, not searched, and does not count toward the plan's document limit. On, a PDF's text is read in the background, each page becomes searchable, and **the file counts as one document toward that limit**. At the limit the file is still stored, and is not indexed.
+     */
+    search?: boolean;
 };
 
 /**
@@ -6533,6 +6539,30 @@ export type DocumentFileInfo = {
      * Hex SHA-256 of the stored bytes, taken when the upload completed. A stored file never changes, so this identifies it.
      */
     sha256: string;
+    /**
+     * Search
+     *
+     * Where the file stands with search. `off`: stored and read, not searched, and outside the plan's document limit (the default). `indexing`: its pages are being read. `indexed`: every page with text is searchable. `indexed_partial`: the file is longer than the page cap, and search covers its first pages. `no_text`: a scan or a photo, with nothing to search. `limit_reached`: search was asked for with the graph at its document limit, so the file is stored and not searched. `failed`: the file could not be read. A file that is `indexing`, `indexed` or `indexed_partial` counts as one document toward the limit.
+     */
+    search?: string;
+    /**
+     * Page Count
+     *
+     * Pages in the file, known once it has been read for search.
+     */
+    page_count?: number | null;
+    /**
+     * Pages Indexed
+     *
+     * The pages search can find: those with text, up to the cap.
+     */
+    pages_indexed?: number;
+    /**
+     * Search Note
+     *
+     * What the `search` state means for the reader, when it needs saying.
+     */
+    search_note?: string | null;
 };
 
 /**
@@ -6648,6 +6678,12 @@ export type DocumentSection = {
      * Parent Document Id
      */
     parent_document_id?: string | null;
+    /**
+     * Page
+     *
+     * The page of the stored file this section is, when its `source_type` is `uploaded_file`; absent otherwise.
+     */
+    page?: number | null;
     /**
      * Part
      */
@@ -9799,6 +9835,12 @@ export type IndexDocumentOp = {
      * Upsert key (create): re-indexing the same id replaces
      */
     external_id?: string | null;
+    /**
+     * Search
+     *
+     * For a stored file (update only): turn its search on or off. On, its pages are read in the background and the file counts toward the plan's document limit; off, its pages leave the search and it stops counting.
+     */
+    search?: boolean | null;
 };
 
 /**
@@ -22689,6 +22731,11 @@ export type SchemaValidationResponse = {
  * On a grouped search, `also_in_filings` counts the other filings of the
  * same filer whose same section (and part) matched and were folded into
  * this hit.
+ *
+ * A hit whose `source_type` is `uploaded_file` is one page of a stored file
+ * that was indexed for search: `page` is its page number,
+ * `parent_document_id` the file's document, and the snippet is text read
+ * from the uploaded file.
  */
 export type SearchHit = {
     /**
@@ -22707,6 +22754,12 @@ export type SearchHit = {
      * Parent Document Id
      */
     parent_document_id?: string | null;
+    /**
+     * Page
+     *
+     * The page of the stored file this hit is, for an `uploaded_file` hit; absent otherwise.
+     */
+    page?: number | null;
     /**
      * Part
      */
@@ -22828,7 +22881,7 @@ export type SearchRequest = {
     /**
      * Source Type
      *
-     * Filter by source type (xbrl_textblock, narrative_section, ixbrl_disclosure, uploaded_doc, connection_doc)
+     * Filter by source type (xbrl_textblock, narrative_section, ixbrl_disclosure, uploaded_doc, uploaded_file, connection_doc)
      */
     source_type?: string | null;
     /**
@@ -22852,7 +22905,7 @@ export type SearchRequest = {
     /**
      * Semantic
      *
-     * Enable hybrid semantic search (BM25 + KNN). Default is BM25-only for speed.
+     * Enable hybrid search: keyword and vector similarity blended. Default is keyword-only for speed.
      */
     semantic?: boolean;
     /**
@@ -22890,7 +22943,7 @@ export type SearchResponse = {
     /**
      * Total
      *
-     * Matching documents before any grouping, as OpenSearch counts them (it stops counting at 10,000). Not the number of distinct results a grouped search can page through.
+     * Matching sections before any grouping. The count stops at 10,000, and a hybrid search counts the candidates it ranked. Not the number of distinct results a grouped search can page through.
      */
     total: number;
     /**

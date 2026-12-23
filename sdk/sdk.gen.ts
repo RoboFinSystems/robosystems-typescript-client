@@ -744,7 +744,7 @@ export const listOperators = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Auto-select Operator for Query
  *
- * Routes to the best operator for your query. Operators: `analyst` (answers natural-language questions over the graph — curated financial reads, documents, memory, and read-only Cypher; supports `quick`, `standard`, `extended`; `cypher` is accepted as its former name) and `mapping` (automatic Chart of Accounts → rs-gaap mapping; roboledger graphs only, `extended` only). `author` makes writes, so it is never chosen here: call it by name. `GET /v1/graphs/{graph_id}/operator` lists what is registered. Credits are consumed by actual token usage, not a fixed price per mode. The run executes on the background worker: the default answer is 202 with the operation's `_links` (stream, status, cancel); `?mode=sync` waits up to 50s and answers 200 with the result.
+ * Routes to the best operator for your query. Operators: `analyst` (answers natural-language questions over the graph — curated financial reads, documents, memory, and read-only Cypher; supports `quick`, `standard`, `extended`; `cypher` is accepted as its former name) and `mapping` (automatic Chart of Accounts → rs-gaap mapping; roboledger graphs only, `extended` only). `author` makes writes, so it is never chosen here: call it by name. `standardize` (roboinvestor graphs only, `extended` only) is also called by name: it maps a received report into a framework and takes `report_id` and `target_taxonomy_id` in `context`. `report-reader` (roboinvestor graphs only, `extended` only), also called by name, reads a stored PDF's statements into a received report and takes `document_id` in `context`. `GET /v1/graphs/{graph_id}/operator` lists what is registered. Credits are consumed by actual token usage, not a fixed price per mode. The run executes on the background worker: the default answer is 202 with the operation's `_links` (stream, status, cancel); `?mode=sync` waits up to 50s and answers 200 with the result.
  */
 export const autoSelectOperator = <ThrowOnError extends boolean = false>(options: Options<AutoSelectOperatorData, ThrowOnError>): RequestResult<AutoSelectOperatorResponses, AutoSelectOperatorErrors, ThrowOnError> => (options.client ?? client).post<AutoSelectOperatorResponses, AutoSelectOperatorErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }, { scheme: 'bearer', type: 'http' }],
@@ -1381,7 +1381,7 @@ export const forget = <ThrowOnError extends boolean = false>(options: Options<Fo
 /**
  * Index a Document
  *
- * Create a document (omit `document_id`) or update one (provide it). Stored in PostgreSQL, synced to OpenSearch for search.
+ * Create a document (omit `document_id`) or update one (provide it). Stored in PostgreSQL with the sections search reads. For a stored file, `search` turns its search on or off: on, its pages are read in the background and the file counts as one document toward the plan's document limit; off, its pages leave the search and it stops counting. Not available on a subgraph: store the document on the parent graph.
  *
  * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
  */
@@ -1398,7 +1398,7 @@ export const indexDocument = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Presign a Document File Upload
  *
- * Start uploading a document file: a PDF (a bank statement kept as evidence for a recorded balance, an invoice) or a PNG or JPEG photo (a receipt). Returns an upload id and a presigned URL: PUT the file there with the same Content-Type (and Content-Length, if declared), then call `complete-document-upload`, which creates the document. Nothing is recorded until then, and an upload never completed expires. A stored file is not indexed for search, does not count toward the plan's document limit, and never changes once stored.
+ * Start uploading a document file: a PDF (a bank statement kept as evidence for a recorded balance, an invoice) or a PNG or JPEG photo (a receipt). Returns an upload id and a presigned URL: PUT the file there with the same Content-Type (and Content-Length, if declared), then call `complete-document-upload`, which creates the document. Nothing is recorded until then, and an upload never completed expires. A stored file never changes once stored. By default it is not indexed for search and does not count toward the plan's document limit; `complete-document-upload` takes `search` to index it, which is what makes it count.
  *
  * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
  */
@@ -1417,6 +1417,8 @@ export const createDocumentUpload = <ThrowOnError extends boolean = false>(optio
  *
  * Store an uploaded file as a document. The uploaded bytes are checked against the file's type and size cap and hashed (SHA-256); a file that fails the check is discarded. Completing the same upload again returns the document it created. Returns the document.
  *
+ * With `search` set, the file is also indexed: a PDF's text is read in the background, each page becomes searchable (`file.search` goes from `indexing` to `indexed`), and the file counts as one document toward the plan's document limit. Left unset, the file is stored and read, not searched, and does not count. At the limit the file is still stored and `file.search` reads `limit_reached`; a scan or a photo has no text to index and reads `no_text`, and neither counts.
+ *
  * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
  */
 export const completeDocumentUpload = <ThrowOnError extends boolean = false>(options: Options<CompleteDocumentUploadData, ThrowOnError>): RequestResult<CompleteDocumentUploadResponses, CompleteDocumentUploadErrors, ThrowOnError> => (options.client ?? client).post<CompleteDocumentUploadResponses, CompleteDocumentUploadErrors, ThrowOnError>({
@@ -1432,7 +1434,7 @@ export const completeDocumentUpload = <ThrowOnError extends boolean = false>(opt
 /**
  * Delete a Document
  *
- * Delete a document from PostgreSQL and OpenSearch by id.
+ * Delete a document and its searchable sections by id.
  *
  * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
  */
