@@ -2815,6 +2815,38 @@ export type ComputedMetricLite = {
 };
 
 /**
+ * ConceptMatch
+ *
+ * What a name given in `canonical_concepts` was read as.
+ */
+export type ConceptMatch = {
+    /**
+     * Asked
+     *
+     * The name as it was given
+     */
+    asked: string;
+    /**
+     * Concept
+     *
+     * The concept it was read as
+     */
+    concept: string;
+    /**
+     * Match
+     *
+     * 'alias' when the name is one the concept goes by; 'nearest' when it was the closest concept by meaning, which is worth checking
+     */
+    match: string;
+    /**
+     * Similarity
+     *
+     * How close the name is to the concept, 0 to 1; set with 'nearest'.
+     */
+    similarity?: number | null;
+};
+
+/**
  * ConfirmMappingAssociationOperation
  *
  * Confirm a mapping edge: a person has reviewed it and it is right.
@@ -3399,6 +3431,18 @@ export type CopyOperationLimits = {
      * Supported file formats
      */
     supported_formats: Array<string>;
+    /**
+     * Max Columns Per File
+     *
+     * Most columns a table file may have, counting each field of a nested column
+     */
+    max_columns_per_file?: number | null;
+    /**
+     * Max Footer Mb
+     *
+     * Largest footer a table file may have, in MB; a Parquet footer grows with columns times row groups
+     */
+    max_footer_mb?: number | null;
 };
 
 /**
@@ -4863,7 +4907,7 @@ export type CreateViewRequest = {
     /**
      * Canonical Concepts
      *
-     * Plain concept names (e.g., 'revenue', 'net_income'). Each is answered from the standardized (`rs-gaap`) rows, and from the company's own tags where it has no standardized value; `source` on each fact says which. An unknown name is refused with the list of names. Shared repositories only.
+     * Plain concept names (e.g., 'revenue', 'net_income'). Each is answered from the standardized (`rs-gaap`) rows, and from the company's own tags where it has no standardized value; `source` on each fact says which. A name that is not a concept's own (`sales`, `capex`) is matched to the closest concept, and `metadata.concept_matches` says what it was read as; a name that matches none closely is refused with the closest concepts and the list of names. Shared repositories only.
      */
     canonical_concepts?: Array<string>;
     /**
@@ -4899,13 +4943,13 @@ export type CreateViewRequest = {
     /**
      * Fiscal Period
      *
-     * Filter by fiscal period (e.g., 'FY', 'Q1', 'Q2', 'Q3'). Shared repositories only.
+     * Filter by fiscal period (e.g., 'FY', 'Q1', 'Q2', 'Q3'). Without form, 'Q1TTM' to 'Q4TTM' return the trailing twelve months to that quarter's end for standardized income statement and cash flow lines, and 'TTM' returns them at every quarter's end; 'Q4TTM' is the fiscal year. Shared repositories only.
      */
     fiscal_period?: string | null;
     /**
      * Period Type
      *
-     * Filter by period type: 'annual', 'quarterly', or 'instant'
+     * Filter by period type: 'annual', 'quarterly' (a fiscal quarter: a duration of 80 to 119 days, so a quarter of sixteen or seventeen weeks is one; another span of that length is returned with its dates unless a quarter ends the same day), or 'instant'
      */
     period_type?: string | null;
     /**
@@ -6574,13 +6618,13 @@ export type DocumentLimits = {
     /**
      * Current Count
      *
-     * Uploaded documents currently stored for this graph
+     * Documents counted against the cap: text documents, plus stored files whose search is on
      */
     current_count: number;
     /**
      * Max Documents
      *
-     * Maximum uploaded documents for this tier (null when uncapped)
+     * Maximum counted documents for this tier (null when uncapped)
      */
     max_documents?: number | null;
     /**
@@ -7871,7 +7915,7 @@ export type FactRecord = {
     /**
      * Concept
      *
-     * The entry of `canonical_concepts` this value answers; null for a value asked for by element.
+     * The concept this value answers, as `canonical_concepts` asked for it or as the name given there was matched; null for a value asked for by element.
      */
     concept?: string | null;
     /**
@@ -8773,7 +8817,7 @@ export type FrameworkLine = {
     /**
      * Status
      *
-     * How the value was reached, or why there is none: `mapped`, `computed`, `remainder`, `none reported`, `not read yet`, `not stated`, `no rule`, or `not available: needs …`.
+     * How the value was reached, or why there is none: `mapped`, `computed`, `remainder`, `none reported` (the rule says the company has none, in a statement the period states), `not read yet` (the rule names no reported line), `not stated` (the period does not state the statement and not every reported line of the rule has a value), `no rule`, or `not available: needs …`.
      */
     status: string;
 };
@@ -10213,7 +10257,7 @@ export type IngestReportRequest = {
     /**
      * Record Footing Differences
      *
-     * Load a report whose only failures are totals that differ from the terms its calculation lists. For a filing taken as filed, whose own arithmetic is the filer's. Each such total is then a failed check on the section it is in (`totals_failed`), so the report loads and says where it is broken. Every other check still refuses, a balance sheet that does not balance and members that do not sum included.
+     * Load a report whose only failures are totals that differ from the terms its calculation lists. For a filing taken as filed, by name (`filing`) or as an uploaded file (`upload_id`), whose own arithmetic is the filer's. Each such total is then a failed check on the section it is in (`totals_failed`), so the report loads and says where it is broken. Every other check still refuses, a balance sheet that does not balance and members that do not sum included.
      */
     record_footing_differences?: boolean;
     /**
@@ -10222,6 +10266,12 @@ export type IngestReportRequest = {
      * Check the report and say what would load, without writing anything.
      */
     dry_run?: boolean;
+    /**
+     * Replace Existing
+     *
+     * Replace the report the entity already holds for the same period end and kind. Set it false to have the report refused instead, with nothing changed: for a caller that loads reports with nobody watching.
+     */
+    replace_existing?: boolean;
 };
 
 /**
@@ -10319,13 +10369,13 @@ export type IngestReportResponse = {
     /**
      * Replaced Report Ids
      *
-     * Earlier ingests for the same entity, period end and kind, now replaced.
+     * Earlier ingests for the same entity, period end and kind, now replaced. On a dry run, the ones a load would replace.
      */
     replaced_report_ids?: Array<string>;
     /**
      * Stale Standardized Report Ids
      *
-     * Standardized reports made from a report this ingest replaced. They keep the values of the replaced report until it is standardized again.
+     * Standardized reports made from a report this ingest replaced. They keep the values of the replaced report until it is standardized again. On a dry run, the ones a load would leave so.
      */
     stale_standardized_report_ids?: Array<string>;
     /**
@@ -12450,7 +12500,7 @@ export type MappingTerm = {
     /**
      * Weight
      *
-     * 1 adds, -1 subtracts. Never 0.
+     * 1 adds, -1 subtracts. Never 0. It applies to the value as the report states it. `information-block` shows a `negated` row with its sign reversed, so take a line's direction from the block's calculation weights, not from the sign a negated row is shown with.
      */
     weight?: number;
 };
@@ -21110,6 +21160,44 @@ export type ReopenPeriodOperation = {
 };
 
 /**
+ * ReplacedStandardizedReport
+ *
+ * A standardized report named with the mapping it was made through.
+ */
+export type ReplacedStandardizedReport = {
+    /**
+     * Report Id
+     *
+     * The standardized report's id.
+     */
+    report_id: string;
+    /**
+     * Period End
+     *
+     * The period it is for.
+     */
+    period_end?: string | null;
+    /**
+     * Mapping Id
+     *
+     * The mapping it was made through.
+     */
+    mapping_id?: string | null;
+    /**
+     * Mapping Version
+     *
+     * That mapping's version.
+     */
+    mapping_version?: number | null;
+    /**
+     * Mapping Status
+     *
+     * That mapping version's standing, `draft` or `reviewed`: its own while the version is held, and once it has been replaced, what it was when it went.
+     */
+    mapping_status?: string | null;
+};
+
+/**
  * ReportConceptRow
  *
  * A concept the report uses that the library may not have.
@@ -21237,7 +21325,7 @@ export type ReportFactRow = {
     /**
      * Decimals
      *
-     * Precision of the number: `0` to the unit, `-3` to the thousand, `2` to the cent. Totals are checked to this precision.
+     * Precision of the number, never its scale: `0` to the unit, `-3` to the thousand, `2` to the cent. The value itself goes in full units, so one sent with `-6` must be a whole number of millions; one that is not is refused. Totals are checked to this precision.
      */
     decimals?: number | null;
     /**
@@ -21291,6 +21379,50 @@ export type ReportLineRow = {
 };
 
 /**
+ * ReportMappingRef
+ *
+ * One version of a company's mapping, named with its review.
+ */
+export type ReportMappingRef = {
+    /**
+     * Mapping Id
+     *
+     * The id that version had.
+     */
+    mapping_id: string;
+    /**
+     * Version
+     *
+     * Its version.
+     */
+    version: number;
+    /**
+     * Status
+     *
+     * `draft` or `reviewed`.
+     */
+    status: string;
+    /**
+     * Reviewed By
+     *
+     * Who reviewed it.
+     */
+    reviewed_by?: string | null;
+    /**
+     * Reviewed At
+     *
+     * When it was reviewed.
+     */
+    reviewed_at?: string | null;
+    /**
+     * Standardized Report Ids
+     *
+     * The standardized reports made through that version. Each still records it, though once replaced its id names no mapping.
+     */
+    standardized_report_ids?: Array<string>;
+};
+
+/**
  * ReportMappingResponse
  */
 export type ReportMappingResponse = {
@@ -21328,6 +21460,12 @@ export type ReportMappingResponse = {
      * Arc Count
      */
     arc_count: number;
+    /**
+     * Replaced
+     *
+     * The company's earlier mapping for the framework, which this one replaced, with the review it carried. Empty for a first mapping.
+     */
+    replaced?: Array<ReportMappingRef>;
 };
 
 /**
@@ -23473,6 +23611,12 @@ export type SetReportMappingRequest = {
      * Who or what proposed the mapping.
      */
     suggested_by?: string | null;
+    /**
+     * Replace Reviewed
+     *
+     * Replace the company's mapping for the framework when a person has reviewed it. Set it false to have the call refused instead, with nothing changed: for a caller that drafts mappings with nobody watching. A draft is replaced either way.
+     */
+    replace_reviewed?: boolean;
 };
 
 /**
@@ -23806,7 +23950,7 @@ export type StandardizeReportRequest = {
     /**
      * Face Sections
      *
-     * Names of the report's primary statements, for a report whose sections do not say which they are.
+     * Names of the report's primary statements, for a report whose sections do not say which they are. A section typed as a statement, or titled as one the way a filing's are, is found without being named. With no primary statement found, `coverage` and `left` are empty and a warning says they were not checked.
      */
     face_sections?: Array<string>;
     /**
@@ -23827,6 +23971,12 @@ export type StandardizeReportRequest = {
      * Check and report, storing nothing.
      */
     dry_run?: boolean;
+    /**
+     * Replace Reviewed
+     *
+     * Replace the standardized report the company already has for the period and framework when it was made through a reviewed mapping. Set it false to have the call refused instead, with nothing changed: for a caller that standardizes with nobody watching. A report made through a draft is replaced either way.
+     */
+    replace_reviewed?: boolean;
 };
 
 /**
@@ -23906,7 +24056,7 @@ export type StandardizeReportResponse = {
     /**
      * Warnings
      *
-     * Lines mapped or tied to that the received report itself does not foot. The result is still stored; the weak point is named.
+     * Lines mapped or tied to that the received report itself does not foot, and a note when no primary statement was identified, so `left` was not checked. The result is still stored; the weak point is named.
      */
     warnings?: Array<string>;
     /**
@@ -23929,8 +24079,16 @@ export type StandardizeReportResponse = {
     periods?: Array<StandardizedPeriod>;
     /**
      * Replaced Report Ids
+     *
+     * The standardized report this one replaced: the company's earlier one for the same period and framework. On a dry run, the one a store would replace.
      */
     replaced_report_ids?: Array<string>;
+    /**
+     * Replaced
+     *
+     * The same reports, each with the mapping it was made through and whether that mapping had been reviewed.
+     */
+    replaced?: Array<ReplacedStandardizedReport>;
 };
 
 /**
@@ -26598,6 +26756,7 @@ export type UpdateTaxonomyBlockRequest = {
  * Changing `email` re-authenticates: a fresh proof (password re-entry or a
  * `mgmt`-flow passkey assertion) must accompany the request, exactly as
  * passkey enrollment and removal require. Name-only updates need no proof.
+ * The new address takes effect once the link sent to it is confirmed.
  */
 export type UpdateUserRequest = {
     /**
@@ -26609,7 +26768,7 @@ export type UpdateUserRequest = {
     /**
      * Email
      *
-     * User's email address
+     * New email address; held as pending until it is confirmed
      */
     email?: string | null;
     /**
@@ -26698,6 +26857,12 @@ export type UserResponse = {
      * Whether user's email is verified
      */
     email_verified?: boolean;
+    /**
+     * Pending Email
+     *
+     * A new address waiting for confirmation. Set on the response to the update that asked for the change; `email` stays the current address until the link sent to the new one is opened.
+     */
+    pending_email?: string | null;
     /**
      * Accounts
      *
@@ -27007,6 +27172,12 @@ export type ViewMetadata = {
      * Requested elements and concepts that no returned fact is on, for any entity or period asked for. Empty when the result was truncated, since the facts left out may have been on them.
      */
     elements_not_found?: Array<string>;
+    /**
+     * Concept Matches
+     *
+     * One entry for each name in `canonical_concepts` that is not a concept's own: the concept it was read as. Empty when every name was a concept.
+     */
+    concept_matches?: Array<ConceptMatch>;
     /**
      * Fiscal Year Note
      *
@@ -27664,6 +27835,10 @@ export type VerifyEmailErrors = {
      * Invalid request
      */
     400: ErrorResponse;
+    /**
+     * Email already in use
+     */
+    409: ErrorResponse;
     /**
      * Validation Error
      */
@@ -30497,7 +30672,7 @@ export type GetOperatorMetadataData = {
         /**
          * Operator Type
          *
-         * Operator type identifier: 'analyst', 'mapping' or 'author'
+         * Operator type identifier, as `GET /v1/graphs/{graph_id}/operator` lists it: for example `analyst` or `report-reader`
          */
         operator_type: string;
     };
@@ -31066,6 +31241,10 @@ export type ExecuteSqlErrors = {
      * Internal server error
      */
     500: ErrorResponse;
+    /**
+     * Graph temporarily unavailable
+     */
+    503: unknown;
 };
 
 export type ExecuteSqlError = ExecuteSqlErrors[keyof ExecuteSqlErrors];
