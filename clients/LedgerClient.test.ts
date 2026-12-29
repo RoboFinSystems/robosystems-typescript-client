@@ -1006,6 +1006,14 @@ describe('LedgerClient', () => {
       expect(reports[0].structures).toEqual([])
     })
 
+    it('treats an explicit false as the default', async () => {
+      mockFetch.mockResolvedValueOnce(gqlResponse({ reports: { reports: [{ id: 'rpt_1' }] } }))
+      const reports = await client.listReports('graph_1', { structures: false })
+      const body = JSON.parse((mockFetch.mock.calls[0][1] as RequestInit).body as string)
+      expect(body.variables?.structures).toBeUndefined()
+      expect(reports[0].structures).toEqual([])
+    })
+
     it('asks for the sections when told to, and returns them', async () => {
       const structures = [{ id: 'str_1', name: 'Balance Sheet', blockType: 'balance_sheet' }]
       mockFetch.mockResolvedValueOnce(
