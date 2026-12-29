@@ -2743,6 +2743,7 @@ export type GetLedgerReportingTaxonomyQuery = {
 export type ListLedgerReportsQueryVariables = Exact<{
   lifecycle?: ReportLifecycle
   entityId: string | null | undefined
+  structures?: boolean
 }>
 
 export type ListLedgerReportsQuery = {
@@ -2768,7 +2769,7 @@ export type ListLedgerReportsQuery = {
       sharedAt: string | null
       origin: string
       periods: Array<{ start: string; end: string; label: string }> | null
-      structures: Array<{ id: string; name: string; blockType: string }>
+      structures?: Array<{ id: string; name: string; blockType: string }>
     }>
   } | null
 }
@@ -10845,6 +10846,15 @@ export const ListLedgerReportsDocument = {
           variable: { kind: 'Variable', name: { kind: 'Name', value: 'entityId' } },
           type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
         },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'structures' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'Boolean' } },
+          },
+          defaultValue: { kind: 'BooleanValue', value: false },
+        },
       ],
       selectionSet: {
         kind: 'SelectionSet',
@@ -10907,6 +10917,22 @@ export const ListLedgerReportsDocument = {
                       {
                         kind: 'Field',
                         name: { kind: 'Name', value: 'structures' },
+                        directives: [
+                          {
+                            kind: 'Directive',
+                            name: { kind: 'Name', value: 'include' },
+                            arguments: [
+                              {
+                                kind: 'Argument',
+                                name: { kind: 'Name', value: 'if' },
+                                value: {
+                                  kind: 'Variable',
+                                  name: { kind: 'Name', value: 'structures' },
+                                },
+                              },
+                            ],
+                          },
+                        ],
                         selectionSet: {
                           kind: 'SelectionSet',
                           selections: [

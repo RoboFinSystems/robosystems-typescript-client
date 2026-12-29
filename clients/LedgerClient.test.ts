@@ -992,7 +992,29 @@ describe('LedgerClient', () => {
       expect(body.variables?.entityId).toBeNull()
       expect(body.query).toContain('reports(lifecycle: $lifecycle, entityId: $entityId)')
       expect(body.query).toContain('filingStatus')
-      expect(reports).toEqual([{ id: 'rpt_1', filingStatus: 'filed' }])
+      expect(reports).toEqual([{ id: 'rpt_1', filingStatus: 'filed', structures: [] }])
+    })
+
+    it("leaves each report's sections out unless asked for them", async () => {
+      mockFetch.mockResolvedValueOnce(gqlResponse({ reports: { reports: [{ id: 'rpt_1' }] } }))
+      const reports = await client.listReports('graph_1')
+      const body = JSON.parse((mockFetch.mock.calls[0][1] as RequestInit).body as string)
+      // The document switches the field on a variable whose default is false.
+      expect(body.query).toContain('$structures: Boolean! = false')
+      expect(body.query).toContain('structures @include(if: $structures)')
+      expect(body.variables?.structures).toBeUndefined()
+      expect(reports[0].structures).toEqual([])
+    })
+
+    it('asks for the sections when told to, and returns them', async () => {
+      const structures = [{ id: 'str_1', name: 'Balance Sheet', blockType: 'balance_sheet' }]
+      mockFetch.mockResolvedValueOnce(
+        gqlResponse({ reports: { reports: [{ id: 'rpt_1', structures }] } })
+      )
+      const reports = await client.listReports('graph_1', { structures: true })
+      const body = JSON.parse((mockFetch.mock.calls[0][1] as RequestInit).body as string)
+      expect(body.variables).toMatchObject({ structures: true })
+      expect(reports[0].structures).toEqual(structures)
     })
 
     it('forwards lifecycle as a GraphQL variable', async () => {

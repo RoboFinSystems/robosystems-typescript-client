@@ -473,7 +473,14 @@ type AssertTrue<T extends true> = T
 type ReportBlockIsInformationBlock = AssertTrue<
   ReportPackageItem['block'] extends InformationBlock ? true : false
 >
-export type ReportListItem = NonNullable<ListLedgerReportsQuery['reports']>['reports'][number]
+type ReportListRow = NonNullable<ListLedgerReportsQuery['reports']>['reports'][number]
+/**
+ * One report in a list. `structures` is always an array: the report's
+ * sections when the list was asked for them (`structures: true`), else empty.
+ */
+export type ReportListItem = Omit<ReportListRow, 'structures'> & {
+  structures: NonNullable<ReportListRow['structures']>
+}
 export type StatementData = NonNullable<GetLedgerStatementQuery['statement']>
 export type StatementPeriod = StatementData['periods'][number]
 export type StatementRow = StatementData['rows'][number]
@@ -3838,10 +3845,19 @@ export class LedgerClient {
    *
    * `lifecycle` defaults to `CURRENT`, which leaves archived reports out;
    * `ARCHIVED` returns only those, `ALL` every report.
+   *
+   * `structures: true` also returns each report's sections. They are left out
+   * by default (each report's `structures` is then an empty array): a received
+   * report brings about a hundred, so a list that only names its reports
+   * should not carry them. One report's sections come from `getReport`.
    */
   async listReports(
     graphId: string,
-    options: { lifecycle?: ReportLifecycle; entityId?: string | null } = {}
+    options: {
+      lifecycle?: ReportLifecycle
+      entityId?: string | null
+      structures?: boolean
+    } = {}
   ): Promise<ReportListItem[]> {
     const list = await this.gqlQuery(
       graphId,
@@ -3849,11 +3865,15 @@ export class LedgerClient {
       {
         ...(options.lifecycle ? { lifecycle: options.lifecycle } : {}),
         entityId: options.entityId ?? null,
+        ...(options.structures ? { structures: true } : {}),
       },
       'List reports',
       (data) => data.reports
     )
-    return list?.reports ?? []
+    return (list?.reports ?? []).map((report) => ({
+      ...report,
+      structures: report.structures ?? [],
+    }))
   }
 
   /** Get a single report with its period list + available structures. */
