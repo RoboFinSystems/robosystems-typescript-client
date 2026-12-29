@@ -25094,60 +25094,101 @@ export type TaxonomyBlockElementRequest = {
  * registry-sourced display metadata, the parent taxonomy pointer (for
  * `reporting_extension` blocks), and bundled atoms (elements,
  * structures, associations, rules, verification results).
+ *
+ * A write answers with every section whole. A read answers with a page of
+ * each section it was asked for, and the four counts are the whole block's.
  */
 export type TaxonomyBlockEnvelope = {
     /**
      * Id
      *
-     * Taxonomy row id.
+     * The taxonomy's id.
      */
     id: string;
     /**
      * Name
+     *
+     * The taxonomy's name.
      */
     name: string;
     /**
      * Taxonomy Type
      *
-     * Block-type discriminator — 'reporting_standard' | 'reporting_extension' | 'chart_of_accounts' | 'custom_ontology'.
+     * The block type: `reporting_standard`, `reporting_extension`, `chart_of_accounts`, `custom_ontology` or `schedule`.
      */
     taxonomy_type: string;
     /**
      * Display Name
      *
-     * Registry-sourced display label.
+     * The block type's label, e.g. `Chart of Accounts`.
      */
     display_name: string;
     /**
      * Category
      *
-     * Registry-sourced sidebar grouping.
+     * The group the block type is listed under: `Chart`, `Reporting`, `Library`, `Custom` or `Close`.
      */
     category: string;
     /**
      * Parent Taxonomy Id
+     *
+     * The library taxonomy a reporting extension extends, when it has one.
      */
     parent_taxonomy_id?: string | null;
     /**
      * Parent Taxonomy Name
+     *
+     * That parent taxonomy's name.
      */
     parent_taxonomy_name?: string | null;
     /**
      * Version
+     *
+     * The taxonomy's version label, when it carries one.
      */
     version?: string | null;
     /**
      * Standard
+     *
+     * The reporting standard the taxonomy belongs to, e.g. `rs-gaap`.
      */
     standard?: string | null;
     /**
      * Namespace Uri
+     *
+     * The namespace the taxonomy's own concepts are named in.
      */
     namespace_uri?: string | null;
     /**
      * Is Locked
+     *
+     * True for a library taxonomy, which no graph can change.
      */
     is_locked?: boolean;
+    /**
+     * Element Count
+     *
+     * Elements the taxonomy holds, however many were read.
+     */
+    element_count?: number;
+    /**
+     * Structure Count
+     *
+     * Structures the block holds: the taxonomy's own, and for a chart of accounts those of the mappings it owns.
+     */
+    structure_count?: number;
+    /**
+     * Association Count
+     *
+     * Associations in those structures.
+     */
+    association_count?: number;
+    /**
+     * Rule Count
+     *
+     * Rules that target the taxonomy, one of its structures or one of its elements.
+     */
+    rule_count?: number;
     /**
      * Elements
      */
@@ -25170,18 +25211,6 @@ export type TaxonomyBlockEnvelope = {
     verification_results?: Array<{
         [key: string]: unknown;
     }>;
-    /**
-     * Element Count
-     */
-    element_count?: number;
-    /**
-     * Structure Count
-     */
-    structure_count?: number;
-    /**
-     * Association Count
-     */
-    association_count?: number;
 };
 
 /**
@@ -26680,6 +26709,10 @@ export type UpdateSecurityOperation = {
  * row itself. The delta lists mutate atoms incrementally — the validator
  * re-runs every create-time check across the projected post-update
  * state before anything commits.
+ *
+ * Each list is bounded as the create request's are: 5,000 elements, 100
+ * structures, 20,000 associations and 500 rules per list. A larger change
+ * is sent as several updates.
  */
 export type UpdateTaxonomyBlockRequest = {
     /**
