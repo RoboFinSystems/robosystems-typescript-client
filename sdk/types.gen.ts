@@ -5165,7 +5165,7 @@ export type CypherStatementRequest = {
     /**
      * Timeout
      *
-     * Query timeout in seconds (1-300)
+     * Request timeout in seconds (1-300). It cannot extend a query past the platform's ceiling, `queries.max_timeout_seconds` on the graph's limits
      */
     timeout?: number | null;
 };
@@ -9118,9 +9118,13 @@ export type GraphLimitsResponse = {
      */
     backups?: BackupLimits | null;
     /**
-     * API rate limits
+     * Cypher query rate limit; see `query_surfaces` for the others
      */
     rate_limits: RateLimits;
+    /**
+     * Request, row and time limits for Cypher, MCP and SQL
+     */
+    query_surfaces?: QuerySurfaceLimits | null;
     /**
      * AI credit limits (if applicable)
      */
@@ -19555,7 +19559,7 @@ export type QueryLimits = {
     /**
      * Max Timeout Seconds
      *
-     * Per-query time ceiling the graph engine enforces, in seconds
+     * Longest a Cypher query may run before it is stopped, in seconds
      */
     max_timeout_seconds: number;
     /**
@@ -19570,6 +19574,26 @@ export type QueryLimits = {
      * Rows a non-streaming Cypher query returns before it stops (the response sets `truncated`); a streamed query returns up to 1,000,000
      */
     max_rows_per_query: number;
+};
+
+/**
+ * QuerySurfaceLimits
+ *
+ * Limits for each way of querying the graph; their budgets are separate.
+ */
+export type QuerySurfaceLimits = {
+    /**
+     * Cypher queries over the REST API
+     */
+    cypher: SurfaceLimits;
+    /**
+     * MCP requests. The request budget covers every tool; the row and time limits are those of a Cypher query run through MCP
+     */
+    mcp: SurfaceLimits;
+    /**
+     * SQL queries over the staging tables (user graphs only)
+     */
+    sql?: SurfaceLimits | null;
 };
 
 /**
@@ -19595,25 +19619,25 @@ export type QuickBooksConnectionConfig = {
 /**
  * RateLimits
  *
- * API rate limits.
+ * The Cypher query budget; `query_surfaces` has every surface's.
  */
 export type RateLimits = {
     /**
      * Requests Per Minute
      *
-     * Requests per minute limit
+     * Cypher queries allowed in each one-minute window
      */
     requests_per_minute: number;
     /**
      * Requests Per Hour
      *
-     * Requests per hour limit
+     * The per-minute budget over an hour, not a separate ceiling
      */
     requests_per_hour: number;
     /**
      * Burst Capacity
      *
-     * Burst capacity for short spikes
+     * Same as the per-minute budget, not a separate allowance
      */
     burst_capacity: number;
 };
@@ -24761,6 +24785,38 @@ export type SuccessResponse = {
     data?: {
         [key: string]: unknown;
     } | null;
+};
+
+/**
+ * SurfaceLimits
+ *
+ * What one way of querying the graph allows.
+ */
+export type SurfaceLimits = {
+    /**
+     * Requests Per Minute
+     *
+     * Requests allowed in each one-minute window
+     */
+    requests_per_minute: number;
+    /**
+     * Counted Per
+     *
+     * Who shares the request budget: `graph` is everyone on the graph and its subgraphs together, `user` is each user across all their graphs
+     */
+    counted_per: 'graph' | 'user';
+    /**
+     * Max Rows
+     *
+     * Rows one query returns, when not streamed, before it is cut
+     */
+    max_rows: number;
+    /**
+     * Timeout Seconds
+     *
+     * Longest one query may run before it is stopped, in seconds
+     */
+    timeout_seconds: number;
 };
 
 /**
