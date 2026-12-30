@@ -66,6 +66,26 @@ describe('QueryClient', () => {
       expect(queryResult.graph_id).toBe('graph_123')
     })
 
+    it.each([true, false])('carries truncated: %s from the response', async (truncated) => {
+      mockFetch.mockResolvedValueOnce(
+        createMockResponse({ data: [{ n: 1 }], columns: ['n'], row_count: 1, truncated })
+      )
+
+      const result = await queryClient.query('graph_123', 'MATCH (n) RETURN n')
+
+      expect(result).toHaveProperty('truncated', truncated)
+    })
+
+    it('leaves truncated out when the server does not send it', async () => {
+      mockFetch.mockResolvedValueOnce(
+        createMockResponse({ data: [{ n: 1 }], columns: ['n'], row_count: 1 })
+      )
+
+      const result = await queryClient.query('graph_123', 'MATCH (n) RETURN n')
+
+      expect(result).not.toHaveProperty('truncated')
+    })
+
     it('should handle query with parameters', async () => {
       mockFetch.mockResolvedValueOnce(
         createMockResponse({
@@ -305,6 +325,21 @@ describe('QueryClient', () => {
       expect(result.graph_id).toBe('graph_1')
     })
 
+    it.each([true, false, undefined])(
+      'carries truncated: %s from the final line',
+      async (truncated) => {
+        const parser = (queryClient as any).parseNDJSONResponse.bind(queryClient)
+        const final = JSON.stringify({ complete: true, truncated })
+        const body = new Response(`{"columns":["n"],"rows":[[1]]}\n${final}\n`).body
+
+        const result = await parser({ body }, 'graph_1')
+
+        expect(result.data).toEqual([[1]])
+        expect(result.truncated).toBe(truncated)
+        expect('truncated' in result).toBe(truncated !== undefined)
+      }
+    )
+
     it('should handle NDJSON with data key instead of rows', async () => {
       const parser = (queryClient as any).parseNDJSONResponse.bind(queryClient)
 
@@ -512,15 +547,87 @@ describe('QueryClient queued query stream', () => {
     await expect(pending).rejects.toThrow('Query stream closed before the query completed')
   })
 
-  it("rejects with the server's in-stream error", async () => {
+  it.each([true, false])('carries truncated: %s from the queued result', async (truncated) => {
     mockFetch.mockResolvedValueOnce(queued())
     const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
 
     const pending = client.executeQuery('graph_123', { query: 'RETURN 1' })
     const stream = await net.opened()
-    stream.send('error', { error: 'Too many concurrent SSE connections (limit: 3)' })
+    stream.send('operation_completed', {
+      result: { data: [{ n: 1 }], columns: ['n'], row_count: 1, truncated },
+    })
 
-    await expect(pending).rejects.toThrow('Too many concurrent SSE connections (limit: 3)')
+    await expect(pending).resolves.toHaveProperty('truncated', truncated)
+  })
+
+  describe('once its stream is lost', () => {
+    const lose = async () => {
+      mockFetch.mockResolvedValueOnce(queued())
+      const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
+      const pending = client.executeQuery('graph_123', { query: 'RETURN 1' })
+      pending.catch(() => {})
+      const stream = await net.opened()
+      stream.send('error', { error: 'Too many concurrent SSE connections (limit: 3)' })
+      return { client, pending }
+    }
+
+    it('takes the rows, and the row cap, from status', async () => {
+      mockFetch.mockResolvedValueOnce(queued()).mockResolvedValueOnce(
+        createMockResponse({
+          status: 'completed',
+          result: { data: [{ n: 1 }], columns: ['n'], row_count: 1, truncated: true },
+        })
+      )
+      const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
+      const pending = client.executeQuery('graph_123', { query: 'RETURN 1' })
+      const stream = await net.opened()
+      stream.send('error', { error: 'stream failed' })
+
+      await expect(pending).resolves.toMatchObject({
+        data: [{ n: 1 }],
+        columns: ['n'],
+        row_count: 1,
+        truncated: true,
+      })
+    })
+
+    it.each([
+      [{ status: 'failed', error: 'Out of memory' }, 'Out of memory'],
+      [{ status: 'cancelled' }, 'Query cancelled'],
+      [{ status: 'awaiting_input' }, 'the operation is awaiting input'],
+      // An empty result would read as a query that matched nothing.
+      [{ status: 'completed' }, 'its status carries no result'],
+    ])('rejects when status answers %o', async (answer, message) => {
+      mockFetch.mockImplementation(async () => createMockResponse(answer))
+      const { pending } = await lose()
+
+      await expect(pending).rejects.toThrow(message)
+    })
+
+    it('rejects at once on close() while a status call hangs', async () => {
+      mockFetch.mockImplementation(() => new Promise(() => {}))
+      const { client, pending } = await lose()
+      await vi.waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2))
+
+      client.close()
+
+      await expect(pending).rejects.toThrow('Query stream closed before the query completed')
+    })
+  })
+
+  it('ends every queued query on close(), not only the last', async () => {
+    mockFetch.mockImplementation(async () => queued())
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
+    const first = client.executeQuery('graph_123', { query: 'RETURN 1' })
+    const second = client.executeQuery('graph_123', { query: 'RETURN 2' })
+    first.catch(() => {})
+    second.catch(() => {})
+    await net.opened(2)
+
+    client.close()
+
+    await expect(first).rejects.toThrow('Query stream closed')
+    await expect(second).rejects.toThrow('Query stream closed')
   })
 })
 
@@ -608,6 +715,27 @@ describe('QueryClient NDJSON stream', () => {
     expect(collected).toEqual([['a'], ['b'], ['c']])
   })
 
+  it.each([
+    [true, 1],
+    [false, 0],
+    [undefined, 0],
+  ])('warns only when the final line says truncated: %s', async (truncated, warnings) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
+    const rows = client.streamQuery('graph_1', 'MATCH (n) RETURN n')
+
+    const first = rows.next()
+    await vi.waitFor(() => expect(sent).toBeDefined())
+    line({ chunk_index: 0, columns: ['n'], rows: [['a']] })
+    line({ ...complete, truncated })
+    body.close()
+
+    await expect(first).resolves.toEqual({ value: ['a'], done: false })
+    await expect(rows.next()).resolves.toMatchObject({ done: true })
+    expect(warn).toHaveBeenCalledTimes(warnings)
+    warn.mockRestore()
+  })
+
   it("throws on the server's in-band error after rows have gone out", async () => {
     const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
     const collected: unknown[] = []
@@ -674,6 +802,23 @@ describe('QueryClient NDJSON stream', () => {
     expect(await rows.next()).toEqual({ value: undefined, done: true })
   })
 
+  it('waits for a stream as long as the time limit the request asks for', async () => {
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000', timeout: 50 })
+    const result = client.executeQuery(
+      'graph_1',
+      { query: 'MATCH (n) RETURN n', timeout: 5 },
+      { mode: 'stream' }
+    )
+    result.catch(() => {})
+    await vi.waitFor(() => expect(sent).toBeDefined())
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    line({ chunk_index: 0, columns: ['n'], rows: [['a']] })
+    line(complete)
+    body.close()
+
+    await expect(result).resolves.toMatchObject({ data: [['a']] })
+  })
+
   it('ends a stream that stalls for longer than the timeout', async () => {
     const client = new QueryClient({ baseUrl: 'http://localhost:8000', timeout: 150 })
     const rows = client.streamQuery('graph_1', 'MATCH (n) RETURN n')
@@ -725,5 +870,28 @@ describe('QueryClient refused queries', () => {
     expect(err).toBeInstanceOf(RoboSystemsApiError)
     expect(err.status).toBe(404)
     expect(err.message).toBe('Query failed: 404 Not Found')
+  })
+})
+
+describe('QueryClient time limit', () => {
+  // The client's own timeout, the request's limit, and the HTTP deadline due.
+  it.each([
+    [undefined, undefined, 60_000],
+    [undefined, 300, 310_000],
+    [undefined, 30, 60_000],
+    [1_000, 5, 15_000],
+    [600_000, 300, 600_000],
+  ])('client %s ms, request %s s: waits %i ms', async (timeout, limit, expected) => {
+    const mockFetch = vi.fn(async () =>
+      createMockResponse({ data: [], columns: ['n'], row_count: 0 })
+    )
+    globalThis.fetch = mockFetch as any
+    const deadline = vi.spyOn(AbortSignal, 'timeout')
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000', timeout })
+
+    await client.executeQuery('graph_1', { query: 'RETURN 1', timeout: limit })
+
+    expect(deadline.mock.calls).toEqual([[expected]])
+    deadline.mockRestore()
   })
 })

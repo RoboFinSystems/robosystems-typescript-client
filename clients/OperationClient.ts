@@ -7,9 +7,16 @@
 
 import { cancelOperation as cancelOperationSDK, getOperationStatus } from '../sdk/sdk.gen'
 import type { TokenProvider } from './graphql/client'
+import { pathSegment } from './graphql/client'
+import {
+  followOperationStatus,
+  OperationOutcomeUnknownError,
+  type SettledStatus,
+} from './operationStatus'
 import { restCallOptions, throwIfRestFailed } from './rest'
 import { EventType, SSEClient } from './SSEClient'
 
+export { OperationOutcomeUnknownError } from './operationStatus'
 export { RoboSystemsApiError } from './rest'
 
 export interface OperationProgress {
@@ -29,10 +36,17 @@ export interface OperationMonitorOptions {
   onProgress?: (progress: OperationProgress) => void
   onQueueUpdate?: (position: number, estimatedWait: number) => void
   timeout?: number
+  /**
+   * Interval between `/v1/operations/{id}/status` polls once the stream is
+   * lost. Defaults to 2000 ms.
+   */
+  pollIntervalMs?: number
 }
 
 export class OperationClient {
   private sseClients: Map<string, SSEClient> = new Map()
+  /** The waits in flight, by operation; a local cancel or closeAll aborts them. */
+  private waits: Map<string, Set<AbortController>> = new Map()
   private cleanupTimeouts: Map<string, ReturnType<typeof setTimeout>> = new Map()
   private config: {
     baseUrl: string
@@ -65,126 +79,162 @@ export class OperationClient {
     }, this.cleanupIntervalMs)
   }
 
+  /**
+   * Wait for an operation and resolve with its outcome. A stream that cannot
+   * open or is lost is not one: the operation runs on, so it is followed over
+   * `/status` instead. `cancelOperation()` and `closeAll()` resolve the wait
+   * at once with `success: false`. Rejects when `timeout` elapses, and with
+   * `OperationOutcomeUnknownError` when `/status` cannot tell the outcome
+   * either, or the operation is paused for input.
+   */
   async monitorOperation<T = any>(
     operationId: string,
     options: OperationMonitorOptions = {}
   ): Promise<OperationResult<T>> {
+    // An id the API could never serve is the caller's error, not a lost stream.
+    pathSegment(operationId, 'operationId')
+
+    const wait = new AbortController()
+    const waits = this.waits.get(operationId) ?? new Set()
+    this.waits.set(operationId, waits.add(wait))
+
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined
+    const timedOut = new Promise<never>((_, reject) => {
+      if (!options.timeout) return
+      timeoutHandle = setTimeout(() => {
+        // Reject before aborting: the abort settles the wait too.
+        reject(new Error(`Operation timeout after ${options.timeout}ms`))
+        wait.abort()
+      }, options.timeout)
+    })
+
+    try {
+      return await Promise.race([timedOut, this.followOperation<T>(operationId, options, wait)])
+    } finally {
+      clearTimeout(timeoutHandle)
+      waits.delete(wait)
+      if (waits.size === 0 && this.waits.get(operationId) === waits) {
+        this.waits.delete(operationId)
+      }
+    }
+  }
+
+  private followOperation<T>(
+    operationId: string,
+    options: OperationMonitorOptions,
+    { signal }: AbortController
+  ): Promise<OperationResult<T>> {
+    const sseClient = new SSEClient(this.config)
+    this.sseClients.set(operationId, sseClient)
+
     return new Promise((resolve, reject) => {
-      const sseClient = new SSEClient(this.config)
-      this.sseClients.set(operationId, sseClient)
+      let settled = false
 
-      const timeoutHandle = options.timeout
-        ? setTimeout(() => {
-            // Reject before closing: the close settles the promise too.
-            reject(new Error(`Operation timeout after ${options.timeout}ms`))
-            this.cleanupClient(operationId)
-          }, options.timeout)
-        : undefined
+      const settle = (result: OperationResult<T>) => {
+        settled = true
+        // Schedule cleanup after a short delay to ensure all data is received
+        this.scheduleCleanup(operationId, 5000)
+        resolve(result)
+      }
 
-      sseClient
-        .connect(operationId)
-        .then(() => {
-          let result: OperationResult<T> = { success: false }
-
-          // Track queue updates
-          if (options.onQueueUpdate) {
-            sseClient.on(EventType.QUEUE_UPDATE, (data) => {
-              options.onQueueUpdate!(
-                data.position || data.queue_position,
-                data.estimated_wait_seconds || 0
-              )
-            })
-          }
-
-          // Track progress
-          if (options.onProgress) {
-            sseClient.on(EventType.OPERATION_PROGRESS, (data) => {
-              options.onProgress!({
-                message: data.message || data.status || 'Processing...',
-                progressPercent: data.progress_percent || data.progress,
-                details: data,
-              })
-            })
-          }
-
-          // Handle completion
-          sseClient.on(EventType.OPERATION_COMPLETED, (data) => {
-            if (timeoutHandle) clearTimeout(timeoutHandle)
-            result = {
-              success: true,
-              result: data.result || data,
-              metadata: data.metadata,
-            }
-            // Schedule cleanup after a short delay to ensure all data is received
-            this.scheduleCleanup(operationId, 5000)
-            resolve(result)
+      signal.addEventListener(
+        'abort',
+        () => {
+          settled = true
+          resolve({
+            success: false,
+            error: 'SSE stream closed before the operation finished',
           })
+          sseClient.close()
+          if (this.sseClients.get(operationId) === sseClient) this.cleanupClient(operationId)
+        },
+        { once: true }
+      )
 
-          // Handle errors
-          sseClient.on(EventType.OPERATION_ERROR, (error) => {
-            if (timeoutHandle) clearTimeout(timeoutHandle)
-            result = {
-              success: false,
-              error: error.message || error.error || 'Operation failed',
-              metadata: error.metadata,
-            }
-            // Schedule cleanup after a short delay
-            this.scheduleCleanup(operationId, 5000)
-            resolve(result) // Resolve with error result, not reject
-          })
+      // The stream could not open or was lost: `/status` gives the outcome.
+      const followByPolling = (streamError: unknown) => {
+        if (settled) return
+        settled = true
+        sseClient.close()
+        if (this.sseClients.get(operationId) === sseClient) this.cleanupClient(operationId)
+        followOperationStatus(this.config, operationId, {
+          label: 'Operation',
+          streamError,
+          intervalMs: options.pollIntervalMs,
+          signal,
+        }).then((status) => resolve(toOperationResult<T>(status)), reject)
+      }
 
-          // Handle cancellation
-          sseClient.on(EventType.OPERATION_CANCELLED, (data) => {
-            if (timeoutHandle) clearTimeout(timeoutHandle)
-            result = {
-              success: false,
-              error: 'Operation cancelled',
-              metadata: data,
-            }
-            // Schedule cleanup after a short delay
-            this.scheduleCleanup(operationId, 5000)
-            resolve(result)
-          })
+      // Track queue updates
+      if (options.onQueueUpdate) {
+        sseClient.on(EventType.QUEUE_UPDATE, (data) => {
+          options.onQueueUpdate!(
+            data.position || data.queue_position,
+            data.estimated_wait_seconds || 0
+          )
+        })
+      }
 
-          // Handle transport-level failures after the stream was initially
-          // opened (server drop, network blip exhausting retries). Without
-          // this, max_retries_exceeded closes the SSE client but leaves the
-          // monitorOperation promise pending until options.timeout fires.
-          sseClient.on('max_retries_exceeded', (err) => {
-            if (timeoutHandle) clearTimeout(timeoutHandle)
-            result = {
-              success: false,
-              error:
-                (err && (err.message || err.error)) || 'SSE connection lost (max retries exceeded)',
-            }
-            this.scheduleCleanup(operationId, 5000)
-            resolve(result)
-          })
-
-          // The server ended the stream with its own error (connection cap,
-          // unknown operation, a failed stream). The SSE client closes next.
-          sseClient.on('error', (err) => {
-            if (timeoutHandle) clearTimeout(timeoutHandle)
-            resolve({ success: false, error: err?.error || 'SSE stream error' })
-          })
-
-          // Any other close before a terminal event — a reconnect that failed
-          // before opening, cancelOperation(), closeAll(), the periodic
-          // cleanup. The SSE client drops its listeners as it closes, so this
-          // is the last chance to settle; after a terminal event it is a no-op.
-          sseClient.on('closed', () => {
-            if (timeoutHandle) clearTimeout(timeoutHandle)
-            resolve({
-              success: false,
-              error: 'SSE stream closed before the operation finished',
-            })
+      // Track progress
+      if (options.onProgress) {
+        sseClient.on(EventType.OPERATION_PROGRESS, (data) => {
+          options.onProgress!({
+            message: data.message || data.status || 'Processing...',
+            progressPercent: data.progress_percent || data.progress,
+            details: data,
           })
         })
-        .catch((error) => {
-          if (timeoutHandle) clearTimeout(timeoutHandle)
-          this.cleanupClient(operationId)
-          reject(error)
+      }
+
+      // Handle completion
+      sseClient.on(EventType.OPERATION_COMPLETED, (data) => {
+        settle({
+          success: true,
+          result: data.result || data,
+          metadata: data.metadata,
         })
+      })
+
+      // A failed operation resolves with its error rather than rejecting
+      sseClient.on(EventType.OPERATION_ERROR, (error) => {
+        settle({
+          success: false,
+          error: error.message || error.error || 'Operation failed',
+          metadata: error.metadata,
+        })
+      })
+
+      // Handle cancellation
+      sseClient.on(EventType.OPERATION_CANCELLED, (data) => {
+        settle({
+          success: false,
+          error: 'Operation cancelled',
+          metadata: data,
+        })
+      })
+
+      // Registered once open: a connect that fails closes the client too, and
+      // its own error says why. Reading starts a tick later, so none is missed.
+      sseClient.connect(operationId).then(() => {
+        // Transport-level failures after the stream opened: reconnects that ran
+        // out or were refused, the server's own stream error (connection cap,
+        // a failed stream), a pause, the periodic cleanup. The SSE client drops
+        // its listeners as it closes, so `closed` is the last chance to act;
+        // after a terminal event all three are no-ops.
+        sseClient.on('max_retries_exceeded', (err) => {
+          followByPolling(
+            new Error(
+              (err && (err.message || err.error)) || 'connection lost, max retries exceeded'
+            )
+          )
+        })
+        sseClient.on('error', (err) => {
+          followByPolling(new Error(err?.error || 'stream error'))
+        })
+        sseClient.on('closed', () => {
+          followByPolling(new Error('the stream closed before the operation finished'))
+        })
+      }, followByPolling)
     })
   }
 
@@ -197,7 +247,13 @@ export class OperationClient {
   ): Promise<Map<string, OperationResult<T>>> {
     const results = await Promise.all(
       operationIds.map(async (id) => {
-        const result = await this.monitorOperation<T>(id, options)
+        const result = await this.monitorOperation<T>(id, options).catch((error) => {
+          // One operation whose outcome is unknown must not lose the others'.
+          if (error instanceof OperationOutcomeUnknownError) {
+            return { success: false, error: error.message }
+          }
+          throw error
+        })
         return [id, result] as [string, OperationResult<T>]
       })
     )
@@ -224,7 +280,8 @@ export class OperationClient {
    * either way.
    */
   async cancelOperation(operationId: string): Promise<void> {
-    // First close any active SSE connection
+    // First end any wait on it and close its SSE connection
+    this.endWaits(operationId)
     this.cleanupClient(operationId)
 
     // Then cancel the operation
@@ -304,6 +361,11 @@ export class OperationClient {
     }
   }
 
+  /** Settle the local waits on an operation; the operation itself goes on. */
+  private endWaits(operationId: string): void {
+    this.waits.get(operationId)?.forEach((wait) => wait.abort())
+  }
+
   private cleanupClient(operationId: string): void {
     const client = this.sseClients.get(operationId)
     if (client) {
@@ -367,9 +429,24 @@ export class OperationClient {
     })
     this.cleanupTimeouts.clear()
 
+    // End every wait, whether on a stream or on `/status`
+    for (const operationId of [...this.waits.keys()]) this.endWaits(operationId)
+
     // Close all SSE clients
     this.sseClients.forEach((client, operationId) => {
       this.cleanupClient(operationId)
     })
+  }
+}
+
+/** A settled `/status` answer, in the shape the stream's terminal events give. */
+function toOperationResult<T>(status: SettledStatus): OperationResult<T> {
+  switch (status.status) {
+    case 'completed':
+      return { success: true, result: status.result || status }
+    case 'failed':
+      return { success: false, error: status.error || status.message || 'Operation failed' }
+    case 'cancelled':
+      return { success: false, error: 'Operation cancelled', metadata: status }
   }
 }

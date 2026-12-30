@@ -443,6 +443,25 @@ describe('tokenProvider threading', () => {
   })
 })
 
+describe('header threading', () => {
+  it('reaches every client that makes a request', () => {
+    const headers = { 'X-API-Key': 'rfs-test' }
+    const ext = new RoboSystemsClients({ baseUrl: 'https://api.test', headers })
+
+    for (const name of [
+      'query',
+      'operator',
+      'operations',
+      'ledger',
+      'investor',
+      'library',
+    ] as const) {
+      expect((ext[name] as any).config.headers, name).toEqual(headers)
+    }
+    expect((ext.createSSEClient() as any).config.headers).toEqual(headers)
+  })
+})
+
 describe('rate-limit retry threading', () => {
   const mockClient = client as unknown as {
     getConfig: ReturnType<typeof vi.fn>

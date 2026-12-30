@@ -2246,6 +2246,16 @@ export type GetLedgerMappingCoverageQuery = {
     highConfidence: number
     mediumConfidence: number
     lowConfidence: number
+    unreachableCount: number
+    unreachable: Array<{
+      coaElementId: string
+      coaQname: string | null
+      coaCode: string | null
+      coaName: string | null
+      targetElementId: string
+      targetQname: string | null
+      targetName: string | null
+    }>
   } | null
 }
 
@@ -9461,6 +9471,23 @@ export const GetLedgerMappingCoverageDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'highConfidence' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'mediumConfidence' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'lowConfidence' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'unreachableCount' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'unreachable' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'coaElementId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'coaQname' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'coaCode' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'coaName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'targetElementId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'targetQname' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'targetName' } },
+                    ],
+                  },
+                },
               ],
             },
           },

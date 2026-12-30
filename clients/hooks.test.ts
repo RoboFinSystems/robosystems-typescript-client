@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as sdk from '../sdk/sdk.gen'
 import { installStreamFetch, tick } from '../test/sseStream'
+import { getSDKClientConfig } from './config'
 import {
   useMultipleOperations,
   useOperation,
@@ -513,5 +514,36 @@ describe('useOperation cancel', () => {
     expect(net.streams).toHaveLength(1)
     expect(result.current.status).toBe('idle')
     expect(result.current.error).toBeNull()
+  })
+})
+
+describe('operation hooks and the configured headers', () => {
+  const headers = { 'X-Custom-Header': 'configured' }
+
+  const sentHeader = async (monitor: () => Promise<unknown>) => {
+    const net = installStreamFetch()
+    await act(async () => {
+      const pending = monitor()
+      const stream = await net.opened()
+      stream.send('operation_completed', { result: {} })
+      await pending
+    })
+    return net.last().headers.get('X-Custom-Header')
+  }
+
+  beforeEach(() => {
+    vi.mocked(getSDKClientConfig).mockReturnValueOnce({ baseUrl: 'http://test-api.com', headers })
+  })
+
+  it('useOperation sends them on the stream', async () => {
+    const { result } = renderHook(() => useOperation())
+
+    expect(await sentHeader(() => result.current.monitor('op_1'))).toBe('configured')
+  })
+
+  it('useMultipleOperations sends them on the stream', async () => {
+    const { result } = renderHook(() => useMultipleOperations())
+
+    expect(await sentHeader(() => result.current.monitorAll(['op_1']))).toBe('configured')
   })
 })
