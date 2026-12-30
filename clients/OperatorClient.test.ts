@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { installStreamFetch, tick, type StreamFetch } from '../test/sseStream'
+import { installStreamFetch, steppingClock, tick, type StreamFetch } from '../test/sseStream'
 import {
   OperatorClient,
   OperatorRequestError,
@@ -528,6 +528,39 @@ describe('OperatorClient queued runs', () => {
       expect(mockFetch).toHaveBeenCalledTimes(1)
     })
 
+    it('rejects at once when the client is closed while a status call hangs', async () => {
+      const client = new OperatorClient({ baseUrl: 'http://localhost:8000', token: 'jwt' })
+      mockFetch
+        .mockResolvedValueOnce(queuedResponse('op_456'))
+        .mockImplementationOnce(() => new Promise(() => {}))
+
+      const pending = client.executeQuery('graph_1', { message: 'burn rate?' })
+      const stream = await net.opened()
+      stream.send('error', { error: 'stream failed' })
+      await vi.waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2))
+      client.close()
+
+      await expect(pending).rejects.toThrow('Operator client closed')
+    })
+
+    it('rejects rather than polling a run paused for input', async () => {
+      const client = new OperatorClient({ baseUrl: 'http://localhost:8000', token: 'jwt' })
+      mockFetch
+        .mockResolvedValueOnce(queuedResponse('op_456'))
+        .mockResolvedValue(createMockResponse({ status: 'awaiting_input' }))
+
+      const pending = client.executeQuery(
+        'graph_1',
+        { message: 'burn rate?' },
+        { pollIntervalMs: 1 }
+      )
+      const stream = await net.opened()
+      stream.send('error', { error: 'stream failed' })
+
+      await expect(pending).rejects.toThrow('the operation is awaiting input')
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+    })
+
     describe('with two runs in flight on one client', () => {
       const url = (input: any) => (typeof input === 'string' ? input : input.url)
 
@@ -706,7 +739,8 @@ describe('OperatorClient queued runs', () => {
   it('gives up after repeated status failures', async () => {
     refuseNextConnect()
     const client = new OperatorClient({ baseUrl: 'http://localhost:8000', token: 'jwt' })
-    mockFetch.mockResolvedValueOnce(queuedResponse('op_456')).mockRejectedValue(new Error('down'))
+    mockFetch.mockResolvedValueOnce(queuedResponse('op_456'))
+    const clock = steppingClock(mockFetch, 20_000, () => Promise.reject(new Error('down')))
 
     const pollErr = await client
       .executeQuery('graph_1', { message: 'burn rate?' }, { pollIntervalMs: 1 })
@@ -716,6 +750,7 @@ describe('OperatorClient queued runs', () => {
     // flattened into the summary message.
     expect((pollErr as Error).cause).toBeInstanceOf(Error)
     expect(((pollErr as Error).cause as Error).message).toBe('down')
+    clock.mockRestore()
     expect(mockFetch).toHaveBeenCalledTimes(4)
   })
 

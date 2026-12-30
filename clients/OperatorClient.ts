@@ -5,10 +5,11 @@
  * Provides intelligent operator execution with automatic strategy selection
  */
 
-import { autoSelectOperator, executeSpecificOperator, getOperationStatus } from '../sdk/sdk.gen'
+import { autoSelectOperator, executeSpecificOperator } from '../sdk/sdk.gen'
 import type { AutoSelectOperatorData, ExecuteSpecificOperatorData } from '../sdk/types.gen'
 import type { TokenProvider } from './graphql/client'
-import { describeEnvelopeError, restCallOptions, restFailure, RoboSystemsApiError } from './rest'
+import { followOperationStatus } from './operationStatus'
+import { restCallOptions, restFailure, RoboSystemsApiError } from './rest'
 import { EventType, SSEClient } from './SSEClient'
 
 export interface OperatorQueryRequest {
@@ -91,16 +92,6 @@ export interface OperatorClientConfig {
   timeout?: number
 }
 
-const DEFAULT_POLL_INTERVAL_MS = 2000
-
-// Consecutive `/status` failures tolerated before the polling fallback gives
-// up: one transient network error must not lose a run that is still going.
-const MAX_CONSECUTIVE_POLL_FAILURES = 3
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
-const describeError = (err: unknown): string => (err instanceof Error ? err.message : String(err))
-
 /**
  * Shape an operator payload — the sync 200 body, the `operation_completed`
  * event, or the `/status` `result` — into the public result type. All three
@@ -163,14 +154,9 @@ const RESPONSE_MODES = new Set(['auto', 'sync', 'async'])
 const responseMode = (mode: OperatorOptions['mode']) =>
   mode && RESPONSE_MODES.has(mode) ? { query: { mode } } : {}
 
-/** Internal: a `/status` verdict that must not be retried. */
-class PollAbort extends Error {}
-
 export class OperatorClient {
-  /** The streams of the runs being followed, one per run. */
-  private sseClients = new Set<SSEClient>()
-  /** Streams `close()` ended: their runs reject rather than poll on. */
-  private closedByCaller = new WeakSet<SSEClient>()
+  /** The runs being followed, over their stream or `/status`; `close()` aborts each. */
+  private runs = new Set<AbortController>()
   private config: OperatorClientConfig
 
   constructor(config: OperatorClientConfig) {
@@ -270,20 +256,21 @@ export class OperatorClient {
     operationId: string,
     options: OperatorOptions
   ): Promise<OperatorResult> {
-    const sseClient = new SSEClient(this.config)
-    this.sseClients.add(sseClient)
-
+    const run = new AbortController()
+    this.runs.add(run)
     try {
-      await sseClient.connect(operationId)
-    } catch (streamError) {
-      // The run is already queued and finishes whether or not anyone is
-      // watching, so a stream that cannot open — a revoked token, a proxy
-      // that will not hold the connection, the per-user connection cap —
-      // must not lose the result. Follow the operation over `/status`,
-      // which rides the regular REST auth path, instead.
-      this.sseClients.delete(sseClient)
-      return this.pollForCompletion(operationId, options, streamError)
+      return await this.followRun(operationId, options, run.signal)
+    } finally {
+      this.runs.delete(run)
     }
+  }
+
+  private async followRun(
+    operationId: string,
+    options: OperatorOptions,
+    signal: AbortSignal
+  ): Promise<OperatorResult> {
+    const sseClient = new SSEClient(this.config)
 
     return new Promise((resolve, reject) => {
       let result: OperatorResult | null = null
@@ -291,36 +278,29 @@ export class OperatorClient {
 
       const finish = () => {
         settled = true
-        this.sseClients.delete(sseClient)
         sseClient.close()
       }
 
-      // The stream ended before a terminal event: a reconnect that failed
-      // before opening, retries exhausted, the server's own stream `error`
-      // (the per-user connection cap among them), or this client being
-      // closed. The SSE client clears its listeners as it closes, so without
-      // this the promise would never settle. The run finishes whether or not
-      // anyone watches, so a dropped stream follows it over `/status` instead.
-      const followByPolling = (streamError: Error) => {
-        if (settled) return
-        settled = true
-        this.sseClients.delete(sseClient)
-        if (this.closedByCaller.has(sseClient)) {
+      // close() ends the wait at once, wherever it has got to.
+      signal.addEventListener(
+        'abort',
+        () => {
           reject(new OperatorRunError('Operator client closed', 'cancelled', []))
-          return
-        }
-        this.pollForCompletion(operationId, options, streamError).then(resolve, reject)
+          finish()
+        },
+        { once: true }
+      )
+
+      // The stream could not open, or ended before a terminal event: a
+      // revoked token, a proxy that will not hold the connection, retries
+      // exhausted, the server's own stream `error` (the per-user connection
+      // cap among them). The run finishes whether or not anyone watches, so
+      // follow it over `/status`, which rides the regular REST auth path.
+      const followByPolling = (streamError: unknown) => {
+        if (settled) return
+        finish()
+        this.pollForCompletion(operationId, options, streamError, signal).then(resolve, reject)
       }
-
-      sseClient.on('closed', () => {
-        followByPolling(new Error('the stream closed before the run finished'))
-      })
-
-      // A stream-level failure, not a run failure (those arrive as
-      // `operation_error`); the SSE client closes right after emitting it.
-      sseClient.on('error', (error) => {
-        followByPolling(new Error(error?.error || error?.message || 'stream error'))
-      })
 
       // Listen for progress events
       sseClient.on(EventType.OPERATION_PROGRESS, (data) => {
@@ -370,87 +350,58 @@ export class OperatorClient {
         finish()
         reject(new OperatorRunError('Agent execution cancelled', 'cancelled', []))
       })
+
+      // Registered once open: a connect that fails closes the client too, and
+      // its own error says why. Reading starts a tick later, so none is missed.
+      sseClient.connect(operationId).then(() => {
+        // A stream-level failure, not a run failure (those arrive as
+        // `operation_error`); the SSE client closes right after emitting it.
+        sseClient.on('error', (error) => {
+          followByPolling(new Error(error?.error || error?.message || 'stream error'))
+        })
+
+        sseClient.on('closed', () => {
+          followByPolling(new Error('the stream closed before the run finished'))
+        })
+      }, followByPolling)
     })
   }
 
   /**
-   * Follow a queued run over `/v1/operations/{id}/status` until it settles.
-   * Used when the SSE stream could not be opened; `streamError` is folded
-   * into the failure message if polling cannot reach a verdict either.
+   * Follow a queued run over `/v1/operations/{id}/status` until it settles;
+   * `streamError` is folded into the message if that cannot tell either.
    */
   private async pollForCompletion(
     operationId: string,
     options: OperatorOptions,
-    streamError: unknown
+    streamError: unknown,
+    signal: AbortSignal
   ): Promise<OperatorResult> {
-    const interval = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS
-    const streamDetail = describeError(streamError)
-    let consecutiveFailures = 0
-
     options.onProgress?.('Live progress unavailable — waiting for the result')
 
-    for (;;) {
-      let status: any
-      try {
-        const response = await getOperationStatus({
-          ...(await restCallOptions(this.config)),
-          path: { operation_id: operationId },
-        })
-        if (response.error || !response.data) {
-          const httpStatus = response.response?.status
-          const detail = describeEnvelopeError(response.error)
-          // A definitive 4xx (expired, not ours, unauthenticated) ends the
-          // wait; anything else is treated as transient and retried below.
-          if (
-            httpStatus !== undefined &&
-            httpStatus >= 400 &&
-            httpStatus < 500 &&
-            httpStatus !== 429
-          ) {
-            throw new PollAbort(
-              `Operator stream failed (${streamDetail}); status check failed (${httpStatus}: ${detail})`
-            )
-          }
-          throw new Error(detail)
-        }
-        status = response.data
-        consecutiveFailures = 0
-      } catch (pollError) {
-        if (pollError instanceof PollAbort) {
-          throw new Error(pollError.message, { cause: pollError })
-        }
-        consecutiveFailures += 1
-        if (consecutiveFailures >= MAX_CONSECUTIVE_POLL_FAILURES) {
-          throw new Error(
-            `Operator stream failed (${streamDetail}); status polling failed (${describeError(pollError)})`,
-            { cause: pollError }
-          )
-        }
-        await sleep(interval)
-        continue
-      }
+    const status = await followOperationStatus(this.config, operationId, {
+      label: 'Operator',
+      streamError,
+      intervalMs: options.pollIntervalMs,
+      signal,
+      onMessage: (message) => options.onProgress?.(message),
+    })
 
-      switch (status.status) {
-        case 'completed':
-          return toOperatorResult(status.result || {}, operationId)
-        case 'failed':
-          throw new OperatorRunError(
-            status.error || status.message || 'Operator run failed',
-            'failed',
-            readWrites(status)
-          )
-        case 'cancelled':
-          throw new OperatorRunError(
-            'Agent execution cancelled',
-            'cancelled',
-            readWrites(status.result)
-          )
-        default:
-          if (status.message) {
-            options.onProgress?.(status.message)
-          }
-          await sleep(interval)
-      }
+    switch (status.status) {
+      case 'completed':
+        return toOperatorResult(status.result || {}, operationId)
+      case 'failed':
+        throw new OperatorRunError(
+          status.error || status.message || 'Operator run failed',
+          'failed',
+          readWrites(status)
+        )
+      case 'cancelled':
+        throw new OperatorRunError(
+          'Agent execution cancelled',
+          'cancelled',
+          readWrites(status.result)
+        )
     }
   }
 
@@ -466,19 +417,12 @@ export class OperatorClient {
   }
 
   /**
-   * Close the streams of every run this client is following. Each of those
+   * Stop following every run this client is waiting on. Each of those
    * runs rejects with `OperatorRunError` (`cancelled`); the runs themselves
    * go on server-side.
    */
   close(): void {
-    const sseClients = [...this.sseClients]
-    this.sseClients.clear()
-    for (const sseClient of sseClients) {
-      // Marked first: the run reads the mark as a deliberate close and
-      // rejects instead of polling on.
-      this.closedByCaller.add(sseClient)
-      sseClient.close()
-    }
+    for (const run of [...this.runs]) run.abort()
   }
 }
 

@@ -81,7 +81,7 @@ const portfolios = await clients.investor.listPortfolios(graphId)
 
 ## Domain facades
 
-Reads return camelCase GraphQL shapes, with `null` for a missing record where the type allows it. Most writes unwrap the operation envelope and return its `result`. Some create methods take an idempotency key, sent as `Idempotency-Key`; others have no parameter for one. The `timeout` option (default 60 seconds) bounds every GraphQL read and REST call; a stream instead ends when it goes silent for `idleTimeout` (default 90 seconds) and reconnects.
+Reads return camelCase GraphQL shapes, with `null` for a missing record where the type allows it. Most writes unwrap the operation envelope and return its `result`. Some create methods take an idempotency key, sent as `Idempotency-Key`; others have no parameter for one. The `timeout` option (default 60 seconds) bounds every GraphQL read and REST call, and a Cypher query whose `QueryRequest.timeout` (seconds) asks the server for longer waits that long plus 10 seconds; a stream instead ends when it goes silent for `idleTimeout` (default 90 seconds) and reconnects.
 
 **LedgerClient:** entities, accounts, transactions and journal entries, event blocks and handlers, agents, aged balances, dimensions, trial balance and account register, taxonomies and mappings, information blocks, schedules, fiscal calendar and period close, reconciliations, consolidation, reports, statements, sharing and publish lists. Many methods take an `entityId` and default to the group parent.
 
@@ -131,7 +131,7 @@ const matches = await library.searchLibraryElements(LIBRARY_GRAPH_ID, 'revenue',
 
 ## QueryClient
 
-Runs Cypher. `query()` uses `auto` mode, in which the API answers with a result or, under load, a queue handle. The client follows a queued query over the operation stream. `maxWait: 0` on `executeQuery` throws `QueuedQueryError` instead; no other value of `maxWait` is read. `executeQuery` declares a return type that includes an async iterator, but no code path returns one, so cast to `QueryResult`.
+Runs Cypher. `query()` uses `auto` mode, in which the API answers with a result or, under load, a queue handle. The client follows a queued query over the operation stream. `maxWait: 0` on `executeQuery` throws `QueuedQueryError` instead; no other value of `maxWait` is read. A result that is not streamed stops at 10,000 rows: `truncated` is then `true`, and a count or sum over `data` is short. It is `false` when the API says the result is whole, and undefined when the API does not say. Use `streamQuery()` for a larger result; it warns on the console if the API says a stream was cut too. `executeQuery` declares a return type that includes an async iterator, but no code path returns one, so cast to `QueryResult`.
 
 `streamQuery` asks for `mode=stream`, so the API sends NDJSON in chunks of `chunkSize` rows. The client does not process those chunks as they arrive. It collects every row into one array and then yields the rows one at a time, so the first row arrives only after the whole response is in memory. To limit client memory, page with `SKIP` and `LIMIT`.
 
@@ -163,7 +163,7 @@ if (!outcome.success) console.error(outcome.error)
 ops.closeAll()
 ```
 
-`monitorOperation` resolves with `success: false` when the operation fails or is cancelled, or the stream ends first. It rejects when the stream cannot open or `timeout` elapses. `waitForOperation(id, timeoutMs?)` throws instead. Also available: `monitorMultiple(ids)`, the async iterator `monitorWithProgress(id)`, `getStatus(id)` and `cancelOperation(id)`. The last two throw `RoboSystemsApiError` when the API refuses (an unknown or expired operation is a `404`) or cannot be reached.
+`monitorOperation` resolves with `success: false` when the operation fails or is cancelled, and when `cancelOperation()` or `closeAll()` ends the wait. A stream that cannot open or is lost is not an outcome: the client then polls `/v1/operations/{id}/status`, every `pollIntervalMs` (default 2000), until the operation settles. It rejects when `timeout` elapses, and with `OperationOutcomeUnknownError` when `/status` refuses, or has failed for 60 seconds without an answer, or the operation is paused for input. `waitForOperation(id, timeoutMs?)` throws instead. Also available: `monitorMultiple(ids)`, the async iterator `monitorWithProgress(id)`, `getStatus(id)` and `cancelOperation(id)`. The last two throw `RoboSystemsApiError` when the API refuses (an unknown or expired operation is a `404`) or cannot be reached.
 
 **Stream transport.** Streams are read over `fetch`, so a JWT or an API key goes in a header as on every other call, never in the URL, and the same code runs in browsers and Node.
 
@@ -208,7 +208,7 @@ const summary = await operator.executeOperator(graphId, 'analyst', request, {
 
 ## React hooks
 
-Hooks build their clients on mount from `setSDKClientConfig`, so set it first. They read `baseUrl`, `credentials`, `token`, `tokenProvider`, and `headers` (except `useOperation` and `useMultipleOperations`).
+Hooks build their clients on mount from `setSDKClientConfig`, so set it first. They read `baseUrl`, `credentials`, `token`, `tokenProvider` and `headers`.
 
 | Hook                         | Returns                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------- |

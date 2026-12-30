@@ -9,6 +9,7 @@ import { executeCypher } from '../sdk/sdk.gen'
 import type { ExecuteCypherData } from '../sdk/types.gen'
 import type { TokenProvider } from './graphql/client'
 import { DEFAULT_GRAPHQL_TIMEOUT_MS } from './graphql/client'
+import { followOperationStatus, OperationOutcomeUnknownError } from './operationStatus'
 import { restCallOptions, throwIfRestFailed } from './rest'
 import { EventType, SSEClient } from './SSEClient'
 
@@ -35,6 +36,13 @@ export interface QueryResult {
   data: any[]
   columns: string[]
   row_count: number
+  /**
+   * True when the API stopped at its row cap (10,000 for a result that is not
+   * streamed), so `data` is not the whole result: a count or sum over it is
+   * short. Use `streamQuery` or a `LIMIT` with paging for the rest. Undefined
+   * when the API did not say.
+   */
+  truncated?: boolean
   execution_time_ms: number
   graph_id?: string
   timestamp?: string
@@ -48,8 +56,11 @@ export interface QueuedQueryResponse {
   message: string
 }
 
+// Added to a server-side time limit so its answer arrives before the call gives up.
+const READ_TIMEOUT_MARGIN_MS = 10_000
+
 export class QueryClient {
-  private sseClient?: SSEClient
+  /** The waits in flight, NDJSON streams and queued queries; `close()` aborts each. */
   private streams = new Set<AbortController>()
   private config: {
     baseUrl: string
@@ -81,11 +92,21 @@ export class QueryClient {
     }
 
     const response = await executeCypher({
-      ...(await restCallOptions(this.config)),
+      ...(await restCallOptions({ ...this.config, timeout: this.callTimeout(request) })),
       ...cypherData(graphId, request, options),
     })
     throwIfFailed(response)
     return this.readResult(response.data, graphId, options)
+  }
+
+  /**
+   * How long to wait on the server, in milliseconds: the client's own
+   * `timeout`, or longer when the request asks the server for more time.
+   */
+  private callTimeout(request: QueryRequest): number {
+    const own = this.config.timeout ?? DEFAULT_GRAPHQL_TIMEOUT_MS
+    if (request.timeout == null) return own
+    return Math.max(own, request.timeout * 1000 + READ_TIMEOUT_MARGIN_MS)
   }
 
   /** A JSON answer: the rows themselves, or a queued query to wait for. */
@@ -100,6 +121,7 @@ export class QueryClient {
         data: responseData.data,
         columns: responseData.columns,
         row_count: responseData.row_count || responseData.data.length,
+        ...truncation(responseData),
         execution_time_ms: responseData.execution_time_ms || 0,
         graph_id: graphId,
         timestamp: responseData.timestamp || new Date().toISOString(),
@@ -128,7 +150,7 @@ export class QueryClient {
 
   /**
    * A stream-mode query's chunks as they arrive. Each wait on the server is
-   * bounded by `timeout`, rather than the whole download by one deadline, so
+   * bounded by the call's timeout, rather than the whole download by one deadline, so
    * a slow reader does not count against it. `close()` ends the stream.
    */
   private async *streamChunks(
@@ -138,7 +160,7 @@ export class QueryClient {
   ): AsyncGenerator<StreamChunk> {
     const controller = new AbortController()
     this.streams.add(controller)
-    const timeout = this.config.timeout ?? DEFAULT_GRAPHQL_TIMEOUT_MS
+    const timeout = this.callTimeout(request)
     const bounded: Bounded = async (work) => {
       const timer = setTimeout(
         () => controller.abort(new Error(`Query stream timed out after ${timeout}ms`)),
@@ -170,6 +192,7 @@ export class QueryClient {
         yield {
           rows: result.data,
           columns: result.columns,
+          truncated: result.truncated,
           executionTimeMs: result.execution_time_ms,
           complete: true,
         }
@@ -200,62 +223,112 @@ export class QueryClient {
     operationId: string,
     options: QueryOptions
   ): Promise<QueryResult> {
+    const controller = new AbortController()
+    this.streams.add(controller)
+    try {
+      return await this.followQuery(operationId, options, controller.signal)
+    } finally {
+      this.streams.delete(controller)
+    }
+  }
+
+  private async followQuery(
+    operationId: string,
+    options: QueryOptions,
+    signal: AbortSignal
+  ): Promise<QueryResult> {
+    const sseClient = new SSEClient(this.config)
+
     return new Promise((resolve, reject) => {
-      const sseClient = new SSEClient(this.config)
-      this.sseClient = sseClient
+      let settled = false
 
-      sseClient
-        .connect(operationId)
-        .then(() => {
-          let result: QueryResult | null = null
+      const finish = () => {
+        settled = true
+        sseClient.close()
+      }
 
-          // Listen for queue updates
-          sseClient.on(EventType.QUEUE_UPDATE, (data) => {
-            options.onQueueUpdate?.(data.position, data.estimated_wait_seconds)
-          })
+      // close() ends the wait at once, wherever it has got to.
+      signal.addEventListener(
+        'abort',
+        () => {
+          reject(signal.reason)
+          finish()
+        },
+        { once: true }
+      )
 
-          // Listen for progress
-          sseClient.on(EventType.OPERATION_PROGRESS, (data) => {
-            options.onProgress?.(data.message)
-          })
+      // A stream that could not open or ended early says nothing about the
+      // query, which runs on: `/status` has its outcome and its rows.
+      const followByPolling = (streamError: unknown) => {
+        if (settled) return
+        finish()
+        this.pollForResult(operationId, streamError, signal).then(resolve, reject)
+      }
 
-          sseClient.on(EventType.OPERATION_COMPLETED, (data) => {
-            const queryResult = data.result || data
-            result = {
-              data: queryResult.data || [],
-              columns: queryResult.columns || [],
-              row_count: queryResult.row_count || 0,
-              execution_time_ms: queryResult.execution_time_ms || 0,
-              graph_id: queryResult.graph_id,
-              timestamp: queryResult.timestamp || new Date().toISOString(),
-            }
-            resolve(result)
-            sseClient.close()
-          })
+      // Listen for queue updates
+      sseClient.on(EventType.QUEUE_UPDATE, (data) => {
+        options.onQueueUpdate?.(data.position, data.estimated_wait_seconds)
+      })
 
-          sseClient.on(EventType.OPERATION_ERROR, (error) => {
-            reject(new Error(error.message || error.error))
-            sseClient.close()
-          })
+      // Listen for progress
+      sseClient.on(EventType.OPERATION_PROGRESS, (data) => {
+        options.onProgress?.(data.message)
+      })
 
-          sseClient.on(EventType.OPERATION_CANCELLED, () => {
-            reject(new Error('Query cancelled'))
-            sseClient.close()
-          })
+      sseClient.on(EventType.OPERATION_COMPLETED, (data) => {
+        resolve(queuedResult(data.result || data))
+        finish()
+      })
 
-          sseClient.on('error', (error) => {
-            reject(new Error(error?.error || 'Query stream error'))
-          })
+      sseClient.on(EventType.OPERATION_ERROR, (error) => {
+        reject(new Error(error.message || error.error))
+        finish()
+      })
 
-          // A close before a terminal event (retries exhausted, a reconnect
-          // that failed before opening, close()) would otherwise leave this
-          // pending. Settle first in the handlers above: they close too.
-          sseClient.on('closed', () => {
-            reject(new Error('Query stream closed before the query completed'))
-          })
+      sseClient.on(EventType.OPERATION_CANCELLED, () => {
+        reject(new Error('Query cancelled'))
+        finish()
+      })
+
+      // Registered once open: a connect that fails closes the client too, and
+      // its own error says why. Reading starts a tick later, so none is missed.
+      sseClient.connect(operationId).then(() => {
+        sseClient.on('error', (error) => {
+          followByPolling(new Error(error?.error || 'stream error'))
         })
-        .catch(reject)
+
+        sseClient.on('closed', () => {
+          followByPolling(new Error('the stream closed before the query completed'))
+        })
+      }, followByPolling)
     })
+  }
+
+  private async pollForResult(
+    operationId: string,
+    streamError: unknown,
+    signal: AbortSignal
+  ): Promise<QueryResult> {
+    const status = await followOperationStatus(this.config, operationId, {
+      label: 'Query',
+      streamError,
+      signal,
+    })
+
+    switch (status.status) {
+      case 'completed':
+        // No rows is a result; no `data` at all is a result that is gone.
+        if (!Array.isArray(status.result?.data)) {
+          throw new OperationOutcomeUnknownError(
+            'Query completed, but its status carries no result; run it again'
+          )
+        }
+        return queuedResult(status.result)
+      case 'failed':
+        throw new Error(status.error || status.message || 'Query failed')
+      case 'cancelled':
+        throw new Error('Query cancelled')
+    }
   }
 
   // Convenience method for simple queries
@@ -274,7 +347,8 @@ export class QueryClient {
   /**
    * Rows of a large result as the server streams them. Throws if the server
    * reports an error mid-stream or the stream ends before the query
-   * completed; `close()` ends it.
+   * completed; `close()` ends it. Rows have nowhere to carry `truncated`, so
+   * a stream the API cut at its row cap ends with a `console.warn`.
    */
   async *streamQuery(
     graphId: string,
@@ -282,21 +356,26 @@ export class QueryClient {
     parameters?: Record<string, any>,
     chunkSize: number = 1000
   ): AsyncIterableIterator<any> {
+    let rows = 0
+    let truncated = false
     for await (const chunk of this.streamChunks(
       graphId,
       { query: cypher, parameters },
       { mode: 'stream', chunkSize }
     )) {
       yield* chunk.rows
+      rows += chunk.rows.length
+      truncated = chunk.truncated ?? truncated
+    }
+    if (truncated) {
+      console.warn(
+        `Query result stopped at the server's row cap after ${rows} rows; more rows may exist`
+      )
     }
   }
 
-  /** Close the queued-query stream and every NDJSON stream in flight. */
+  /** End every queued query being waited on and every NDJSON stream in flight. */
   close(): void {
-    if (this.sseClient) {
-      this.sseClient.close()
-      this.sseClient = undefined
-    }
     const streams = [...this.streams]
     this.streams.clear()
     for (const stream of streams) {
@@ -323,7 +402,26 @@ interface StreamChunk {
   rows: any[]
   columns?: string[]
   executionTimeMs?: number
+  /** On the final line, when the API says whether it stopped at its row cap. */
+  truncated?: boolean
   complete: boolean
+}
+
+/** The API's `truncated` flag, left out when it sent none: silence is not `false`. */
+const truncation = (source: { truncated?: unknown }): Pick<QueryResult, 'truncated'> =>
+  typeof source.truncated === 'boolean' ? { truncated: source.truncated } : {}
+
+/** A queued query's result, from its stream or from `/status`. */
+function queuedResult(result: Record<string, any>): QueryResult {
+  return {
+    data: result.data || [],
+    columns: result.columns || [],
+    row_count: result.row_count || result.data?.length || 0,
+    ...truncation(result),
+    execution_time_ms: result.execution_time_ms || 0,
+    graph_id: result.graph_id,
+    timestamp: result.timestamp || new Date().toISOString(),
+  }
 }
 
 function cypherData(
@@ -426,6 +524,7 @@ function parseNDJSONLine(line: string, lineNumber: number): StreamChunk | null {
     rows: chunk?.rows ?? chunk?.data ?? [],
     columns: chunk?.columns,
     executionTimeMs: chunk?.execution_time_ms,
+    ...truncation(chunk ?? {}),
     complete: chunk?.complete === true,
   }
 }
@@ -437,12 +536,14 @@ async function collectChunks(
   const data: any[] = []
   let columns: string[] | null = null
   let executionTimeMs = 0
+  let truncated: boolean | undefined
 
   for await (const chunk of chunks) {
     if (columns === null && chunk.columns) {
       columns = chunk.columns
     }
     data.push(...chunk.rows)
+    truncated = chunk.truncated ?? truncated
     // Track execution time (use max from all chunks)
     if (chunk.executionTimeMs) {
       executionTimeMs = Math.max(executionTimeMs, chunk.executionTimeMs)
@@ -453,6 +554,7 @@ async function collectChunks(
     data,
     columns: columns || [],
     row_count: data.length,
+    ...truncation({ truncated }),
     execution_time_ms: executionTimeMs,
     graph_id: graphId,
     timestamp: new Date().toISOString(),

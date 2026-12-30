@@ -979,6 +979,32 @@ describe('LedgerClient', () => {
       expect(cov?.coveragePercent).toBe(70)
       expect(cov?.unmappedCount).toBe(3)
     })
+
+    it('asks for the mapped accounts that reach no statement', async () => {
+      const unreachable = [
+        {
+          coaElementId: 'elem_1',
+          coaQname: null,
+          coaCode: '6100',
+          coaName: 'Software',
+          targetElementId: 'elem_t',
+          targetQname: 'rs-gaap:SoftwareExpense',
+          targetName: 'Software Expense',
+        },
+      ]
+      mockFetch.mockResolvedValueOnce(
+        gqlResponse({
+          mappingCoverage: { coveragePercent: 100, unreachableCount: 1, unreachable },
+        })
+      )
+
+      const cov = await client.getMappingCoverage('graph_1', 'map_1')
+
+      const { query } = JSON.parse((mockFetch.mock.calls[0][1] as RequestInit).body as string)
+      expect(query).toMatch(/unreachableCount\s+unreachable \{[^}]*coaName[^}]*targetQname/)
+      expect(cov?.unreachableCount).toBe(1)
+      expect(cov?.unreachable).toEqual(unreachable)
+    })
   })
 
   describe('listReports', () => {

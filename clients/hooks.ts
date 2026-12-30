@@ -249,6 +249,7 @@ export function useOperation<T = any>(operationId?: string) {
     clientRef.current = new OperationClient({
       baseUrl: sdkConfig.baseUrl || clientConfig.baseUrl || 'http://localhost:8000',
       credentials: sdkConfig.credentials,
+      headers: sdkConfig.headers,
       token,
       tokenProvider: sdkConfig.tokenProvider,
       maxRetries: sdkConfig.maxRetries,
@@ -366,6 +367,7 @@ export function useMultipleOperations<T = any>() {
     clientRef.current = new OperationClient({
       baseUrl: sdkConfig.baseUrl || clientConfig.baseUrl || 'http://localhost:8000',
       credentials: sdkConfig.credentials,
+      headers: sdkConfig.headers,
       token,
       tokenProvider: sdkConfig.tokenProvider,
       maxRetries: sdkConfig.maxRetries,

@@ -115,3 +115,25 @@ export function installStreamFetch(rest: (...args: any[]) => any = vi.fn()): Str
     },
   }
 }
+
+/**
+ * Moves `Date.now()` on by `stepMs` as each of the mock's next `times` calls
+ * is answered by `answer`, so a wait measured in minutes runs in milliseconds.
+ */
+export function steppingClock(
+  mock: any,
+  stepMs: number,
+  answer: () => Promise<unknown>,
+  times = Infinity
+) {
+  const real = Date.now.bind(Date)
+  let ahead = 0
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead)
+  const step = () => {
+    ahead += stepMs
+    return answer()
+  }
+  if (times === Infinity) mock.mockImplementation(step)
+  else for (let i = 0; i < times; i++) mock.mockImplementationOnce(step)
+  return clock
+}

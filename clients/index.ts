@@ -159,6 +159,7 @@ export class RoboSystemsClients {
       credentials: this.config.credentials,
       token: this.config.token,
       tokenProvider: this.config.tokenProvider,
+      headers: this.config.headers,
       maxRetries: this.config.maxRetries,
       retryDelay: this.config.retryDelay,
       timeout: this.config.timeout,
