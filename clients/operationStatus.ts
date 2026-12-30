@@ -15,6 +15,8 @@ export const DEFAULT_POLL_INTERVAL_MS = 2000
 // before the outcome counts as unknown: a network gap must not lose an
 // operation that is still going, and a suspended machine must get to ask again.
 const MAX_POLL_FAILURE_MS = 60_000
+/** A 4xx about the moment, not the operation: a timed-out request, a rate limit. */
+const TRANSIENT_4XX = new Set([408, 429])
 const MIN_POLL_FAILURES = 3
 
 /** The outcome could not be learned: neither the stream nor `/status` gave one. */
@@ -117,7 +119,12 @@ async function readStatus(
     const detail = describeEnvelopeError(response.error)
     // A definitive 4xx (expired, not ours, unauthenticated) ends the wait;
     // anything else is transient and asked again.
-    if (httpStatus !== undefined && httpStatus >= 400 && httpStatus < 500 && httpStatus !== 429) {
+    if (
+      httpStatus !== undefined &&
+      httpStatus >= 400 &&
+      httpStatus < 500 &&
+      !TRANSIENT_4XX.has(httpStatus)
+    ) {
       throw new PollAbort(`${httpStatus}: ${detail}`)
     }
     throw new Error(detail)

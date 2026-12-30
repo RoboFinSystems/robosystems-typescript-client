@@ -330,6 +330,11 @@ describe('OperationClient', () => {
           /status polling failed \(down\)/,
         ],
         ['carries no status', async () => createMockResponse({}), /the answer carries no status/],
+        [
+          'times out at a proxy',
+          async () => createMockResponse({ detail: 'slow' }, { ok: false, status: 408 }),
+          /status polling failed/,
+        ],
       ])('rejects once the status check %s for a minute', async (_, answer, message) => {
         const clock = steppingClock(mockFetch, 20_000, answer)
 

@@ -536,6 +536,17 @@ describe('QueryClient queued query stream', () => {
     await expect(pending).resolves.toMatchObject({ data: [{ n: 1 }], row_count: 1 })
   })
 
+  it('counts the rows of a queued result that states no row_count', async () => {
+    mockFetch.mockResolvedValueOnce(queued())
+    const client = new QueryClient({ baseUrl: 'http://localhost:8000' })
+
+    const pending = client.executeQuery('graph_123', { query: 'RETURN 1' })
+    const stream = await net.opened()
+    stream.send('operation_completed', { result: { data: [{ n: 1 }, { n: 2 }], columns: ['n'] } })
+
+    await expect(pending).resolves.toHaveProperty('row_count', 2)
+  })
+
   it('rejects when the client is closed while it waits', async () => {
     mockFetch.mockResolvedValueOnce(queued())
     const client = new QueryClient({ baseUrl: 'http://localhost:8000' })

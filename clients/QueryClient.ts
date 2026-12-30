@@ -416,7 +416,7 @@ function queuedResult(result: Record<string, any>): QueryResult {
   return {
     data: result.data || [],
     columns: result.columns || [],
-    row_count: result.row_count || 0,
+    row_count: result.row_count || result.data?.length || 0,
     ...truncation(result),
     execution_time_ms: result.execution_time_ms || 0,
     graph_id: result.graph_id,
