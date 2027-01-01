@@ -121,8 +121,10 @@ export const OPEN_ITEMS_FOR_AGENT = gql`
 /**
  * The open invoices or bills a payment or bank line may settle, an exact
  * amount match first, then the oldest due date; `classifiedToControl` says
- * the line went to a receivables or payables account, where the inbox offers
- * the pick. The choice is recorded with `discharge_allocations` on
+ * the line went to a receivables or payables account, or to one a candidate
+ * stands on, where the inbox offers the pick. Each candidate carries
+ * `accounts`, the accounts its document stands on: the payment settles it by
+ * posting there. The choice is recorded with `discharge_allocations` on
  * `updateEventBlock`.
  */
 export const DISCHARGE_CANDIDATES = gql`
@@ -134,6 +136,11 @@ export const DISCHARGE_CANDIDATES = gql`
       classifiedToControl
       candidates {
         ...OpenItemFields
+        accounts {
+          elementId
+          code
+          name
+        }
       }
     }
   }

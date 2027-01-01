@@ -2383,6 +2383,40 @@ describe('LedgerClient', () => {
       const req = mockFetch.mock.calls[0][0] as Request
       expect(JSON.parse(await req.text()).allow_held_bank_lines).toBe(true)
     })
+
+    it('reads the payments that settle off their account from the calendar', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('close-period', {
+          period: '2026-08',
+          entries_posted: 0,
+          target_auto_advanced: false,
+          fiscal_calendar: {
+            ...fiscalCalendar,
+            settlement_off_account_count: 1,
+            settlement_off_account_sample: ['2026-08-12: evt_pay settles evt_bill, posts 0.00'],
+          },
+        })
+      )
+      const result = await client.closePeriod('graph_1', '2026-08')
+      expect(result.fiscalCalendar.settlementOffAccountCount).toBe(1)
+      expect(result.fiscalCalendar.settlementOffAccountSample).toEqual([
+        '2026-08-12: evt_pay settles evt_bill, posts 0.00',
+      ])
+    })
+
+    it('defaults the off-account fields when an older server omits them', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('close-period', {
+          period: '2026-08',
+          entries_posted: 0,
+          target_auto_advanced: false,
+          fiscal_calendar: fiscalCalendar,
+        })
+      )
+      const result = await client.closePeriod('graph_1', '2026-08')
+      expect(result.fiscalCalendar.settlementOffAccountCount).toBe(0)
+      expect(result.fiscalCalendar.settlementOffAccountSample).toEqual([])
+    })
   })
 
   describe('createSchedule', () => {
@@ -4204,6 +4238,9 @@ describe('LedgerClient', () => {
       }
       mockFetch.mockResolvedValueOnce(gqlResponse({ dischargeCandidates: candidates }))
       expect(await client.getDischargeCandidates('graph_1', 'evt_line')).toEqual(candidates)
+      // The document asks for the accounts each candidate stands on.
+      const sent = JSON.parse((mockFetch.mock.calls[0][1] as RequestInit).body as string)
+      expect(sent.query).toMatch(/candidates\s*{[^}]*accounts\s*{\s*elementId\s+code\s+name/)
       mockFetch.mockResolvedValueOnce(gqlResponse({ dischargeCandidates: null }))
       expect(await client.getDischargeCandidates('graph_1', 'evt_x')).toBeNull()
     })

@@ -1541,7 +1541,7 @@ export type BackupLimits = {
     /**
      * Max Downloads Per Month
      *
-     * Backup downloads allowed per user per calendar month (UTC)
+     * Backup downloads allowed on the graph per calendar month (UTC)
      */
     max_downloads_per_month?: number | null;
 };
@@ -2507,7 +2507,7 @@ export type ClosePeriodResponse = {
     /**
      * Gate Findings
      *
-     * Blocker codes a shadow close recorded instead of enforcing: sync_stale, pending_obligations, stranded_obligations, reconciling_items, unposted_source_events, unreconciled_accounts, schedule_mismatches, unmapped_accounts, held_bank_lines. Empty outside shadow.
+     * Blocker codes a shadow close recorded instead of enforcing: sync_stale, pending_obligations, stranded_obligations, reconciling_items, unposted_source_events, unreconciled_accounts, schedule_mismatches, unmapped_accounts, held_bank_lines, settlements_off_account. Empty outside shadow.
      */
     gate_findings?: Array<string>;
     /**
@@ -3990,7 +3990,7 @@ export type CreateEventBlockRequest = {
     /**
      * Discharges Event Id
      *
-     * Settlement link: the obligation this event discharges (e.g. cash_received pointing at the originating sale_invoiced).
+     * Settlement link: the obligation this event discharges (e.g. cash_received pointing at the originating sale_invoiced). Needs an `amount`, and the entry must post at least that much to the account the invoice or bill stands on.
      */
     discharges_event_id?: string | null;
     /**
@@ -5507,7 +5507,7 @@ export type DeleteFileOp = {
     /**
      * Cascade
      *
-     * Also delete the file's rows from DuckDB tables and mark the graph stale
+     * Accepted for compatibility and ignored: a delete always removes the file's rows from staging
      */
     cascade?: boolean;
 };
@@ -8429,7 +8429,7 @@ export type FiscalCalendarResponse = {
     /**
      * Blockers
      *
-     * Structured blocker codes when closeable_now is False: 'sequence_violation', 'period_incomplete', 'sync_stale', 'calendar_not_initialized', 'period_already_closed', 'pending_obligations', 'stranded_obligations', 'reconciling_items', 'unposted_source_events', 'unreconciled_accounts', 'schedule_mismatches', 'unmapped_accounts', 'held_bank_lines'; on the consolidation entity, whose close is the group's, also 'entity_open', 'adjustments_unposted', 'residual_unexplained', 'consolidated_does_not_foot'
+     * Structured blocker codes when closeable_now is False: 'sequence_violation', 'period_incomplete', 'sync_stale', 'calendar_not_initialized', 'period_already_closed', 'pending_obligations', 'stranded_obligations', 'reconciling_items', 'unposted_source_events', 'unreconciled_accounts', 'schedule_mismatches', 'unmapped_accounts', 'held_bank_lines', 'settlements_off_account'; on the consolidation entity, whose close is the group's, also 'entity_open', 'adjustments_unposted', 'residual_unexplained', 'consolidated_does_not_foot'
      */
     blockers?: Array<string>;
     /**
@@ -8540,6 +8540,18 @@ export type FiscalCalendarResponse = {
      * Code and name of up to 5 of those accounts, so the blocker names what is holding the close.
      */
     unmapped_account_sample?: Array<string>;
+    /**
+     * Settlement Off Account Count
+     *
+     * Payments that settle a bill or an invoice without posting to the account it stands on, so the document reads as paid while its balance stays and the amount is booked twice. Correct the payment's account, or clear the settlement with update-event-block (an empty discharges_event_id). No override lifts it.
+     */
+    settlement_off_account_count?: number;
+    /**
+     * Settlement Off Account Sample
+     *
+     * Up to 5 of those payments, oldest first: the date, event id, what it settles and what it posts to the document's accounts.
+     */
+    settlement_off_account_sample?: Array<string>;
     /**
      * Group Open Entities
      *
@@ -22581,6 +22593,18 @@ export type ScheduleMechanics = {
      * Set once an entry has posted: what deleting, rebuilding or recreating the schedule would do to that history, and the path an edit takes instead.
      */
     edit_warning?: string | null;
+    /**
+     * Outdated Draft Periods
+     *
+     * The months (YYYY-MM) whose unposted closing entry differs from `entry_template`: its accounts, entry type, memo or auto-reversal. An edit to the template does not redraft a month already drafted.
+     */
+    outdated_draft_periods?: Array<string>;
+    /**
+     * Draft Warning
+     *
+     * Set while `outdated_draft_periods` names a month: what closing it would post, and how to bring the draft over.
+     */
+    draft_warning?: string | null;
 };
 
 /**
@@ -26211,13 +26235,13 @@ export type UpdateEventBlockRequest = {
     /**
      * Discharges Event Id
      *
-     * Set the settlement link: the one invoice or bill this payment settles, at its full amount; an empty string clears it. Replaces any `discharge_allocations`. Checked as they are.
+     * Set the settlement link: the one invoice or bill this payment settles, at its full amount; an empty string clears it. Replaces any `discharge_allocations`. Checked as they are, and refused on an event with no `amount`.
      */
     discharges_event_id?: string | null;
     /**
      * Discharge Allocations
      *
-     * What this payment settles, document by document: one row per invoice or bill with the positive cents applied to it, together at most the payment's amount (the rest is unapplied). Replaces any held; an empty list clears them, and the settlement link becomes the first row's. Each must be an obligation of this event's entity, not voided: an invoice for money in, a bill for money out; a journal entry, which moves no cash, may settle either (bills converted into a note). A person chooses them; the open items a bank line may settle are `list-discharge-candidates` over MCP and `dischargeCandidates` over GraphQL.
+     * What this payment settles, document by document: one row per invoice or bill with the positive cents applied to it, together at most the payment's amount (the rest is unapplied). Replaces any held; an empty list clears them, and the settlement link becomes the first row's. Each must be an obligation of this event's entity, not voided: an invoice for money in, a bill for money out; a journal entry, which moves no cash, may settle either (bills converted into a note). Once posted, the payment must post at least what it settles to the accounts those documents stand on. A person chooses them; the open items a bank line may settle are `list-discharge-candidates` over MCP and `dischargeCandidates` over GraphQL.
      */
     discharge_allocations?: Array<DischargeAllocation> | null;
     /**
@@ -30969,7 +30993,7 @@ export type GetBackupDownloadUrlData = {
         /**
          * Expires In
          *
-         * URL expiration time in seconds
+         * URL expiration time in seconds. A value above 900 is reduced to 900; the response carries the lifetime the URL was issued with.
          */
         expires_in?: number;
     };

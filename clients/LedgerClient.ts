@@ -613,6 +613,8 @@ interface RawFiscalCalendar {
   unmapped_account_sample?: string[]
   held_bank_line_count?: number
   held_bank_line_sample?: string[]
+  settlement_off_account_count?: number
+  settlement_off_account_sample?: string[]
   group_open_entities?: string[]
   group_pending_adjustments?: string[]
   group_unexplained?: string[]
@@ -4416,6 +4418,8 @@ function rawFiscalCalendarToCamel(raw: RawFiscalCalendar): LedgerFiscalCalendar 
     unmappedAccountSample: raw.unmapped_account_sample ?? [],
     heldBankLineCount: raw.held_bank_line_count ?? 0,
     heldBankLineSample: raw.held_bank_line_sample ?? [],
+    settlementOffAccountCount: raw.settlement_off_account_count ?? 0,
+    settlementOffAccountSample: raw.settlement_off_account_sample ?? [],
     groupOpenEntities: raw.group_open_entities ?? [],
     groupPendingAdjustments: raw.group_pending_adjustments ?? [],
     groupUnexplained: raw.group_unexplained ?? [],

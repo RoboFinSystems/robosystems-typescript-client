@@ -54,6 +54,8 @@ export const GET_FISCAL_CALENDAR = gql`
       unmappedAccountSample
       heldBankLineCount
       heldBankLineSample
+      settlementOffAccountCount
+      settlementOffAccountSample
       groupOpenEntities
       groupPendingAdjustments
       groupUnexplained
