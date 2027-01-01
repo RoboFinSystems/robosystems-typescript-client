@@ -107,9 +107,14 @@ export function installStreamFetch(rest: (...args: any[]) => any = vi.fn()): Str
       answers.push(answer)
     },
     opened: async (count = 1) => {
-      await vi.waitFor(() => {
-        if (streams.length < count) throw new Error(`waiting for stream ${count}`)
-      })
+      // The default interval is 50ms, long enough for a short timeout under
+      // test to close the stream before the test can use it.
+      await vi.waitFor(
+        () => {
+          if (streams.length < count) throw new Error(`waiting for stream ${count}`)
+        },
+        { interval: 1 }
+      )
       await tick()
       return streams[count - 1]
     },

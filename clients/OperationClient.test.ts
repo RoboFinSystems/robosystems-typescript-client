@@ -384,9 +384,10 @@ describe('OperationClient', () => {
       it('keeps the timeout while the status check is failing', async () => {
         mockFetch.mockRejectedValue(new Error('down'))
 
-        await expect(lose('op_down', { timeout: 60 })).rejects.toThrow(
-          'Operation timeout after 60ms'
+        await expect(lose('op_down', { timeout: 250 })).rejects.toThrow(
+          'Operation timeout after 250ms'
         )
+        expect(mockFetch).toHaveBeenCalled()
       })
 
       it('settles at once on closeAll() while the status check is failing', async () => {
@@ -412,9 +413,10 @@ describe('OperationClient', () => {
       it('keeps the timeout over the whole wait, even while a status call hangs', async () => {
         mockFetch.mockImplementation(() => new Promise(() => {}))
 
-        await expect(lose('op_slow', { timeout: 60 })).rejects.toThrow(
-          'Operation timeout after 60ms'
+        await expect(lose('op_slow', { timeout: 250 })).rejects.toThrow(
+          'Operation timeout after 250ms'
         )
+        expect(mockFetch).toHaveBeenCalled()
       })
 
       it.each([
