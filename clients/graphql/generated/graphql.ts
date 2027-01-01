@@ -971,6 +971,7 @@ export type DischargeCandidatesQuery = {
       dueDateBasis: string
       daysPastDue: number
       bucket: string
+      accounts: Array<{ elementId: string; code: string | null; name: string }>
     }>
   } | null
 }
@@ -1593,6 +1594,8 @@ export type GetLedgerFiscalCalendarQuery = {
     unmappedAccountSample: Array<string>
     heldBankLineCount: number
     heldBankLineSample: Array<string>
+    settlementOffAccountCount: number
+    settlementOffAccountSample: Array<string>
     groupOpenEntities: Array<string>
     groupPendingAdjustments: Array<string>
     groupUnexplained: Array<string>
@@ -5993,6 +5996,18 @@ export const DischargeCandidatesDocument = {
                     kind: 'SelectionSet',
                     selections: [
                       { kind: 'FragmentSpread', name: { kind: 'Name', value: 'OpenItemFields' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'accounts' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'elementId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'code' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                          ],
+                        },
+                      },
                     ],
                   },
                 },
@@ -7674,6 +7689,8 @@ export const GetLedgerFiscalCalendarDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'unmappedAccountSample' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'heldBankLineCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'heldBankLineSample' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'settlementOffAccountCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'settlementOffAccountSample' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'groupOpenEntities' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'groupPendingAdjustments' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'groupUnexplained' } },

@@ -1491,7 +1491,7 @@ export const ingestFile = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Delete a File
  *
- * Delete a file from S3 and PostgreSQL. `cascade=true` also removes its rows from DuckDB staging tables and marks the graph stale.
+ * Delete an uploaded file and take its rows out of staging: the file's staging table is rebuilt from the files that remain, or dropped when none do, and the graph is marked stale. The graph itself keeps the rows until it is rebuilt. A file that is still being loaded is refused with 409. When the remaining files are large the rebuild runs in the background and the result's `status` is `deleting` with an `operation_id` to follow.
  *
  * **Idempotency**: supply an `Idempotency-Key` header to make safe retries; replays within 24 hours return the same envelope. Reusing the key with a different body returns HTTP 409 Conflict.
  */
