@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SetReportMappingRequest } from '../sdk/types.gen'
 import { InvestorClient, RoboSystemsApiError } from './InvestorClient'
 
 function createMockResponse(data: unknown, options: { ok?: boolean; status?: number } = {}) {
@@ -409,6 +410,34 @@ describe('InvestorClient', () => {
       expect(await requestBody(mockFetch)).toEqual(body)
       expect(mapping.status).toBe('draft')
       expect(mapping.version).toBe(1)
+    })
+
+    it('POSTs the fixes alone for a reporting style', async () => {
+      mockFetch.mockResolvedValueOnce(
+        envelopeResponse('set-report-mapping', {
+          mapping_id: 'map_2',
+          entity_id: 'ent_1',
+          target_taxonomy_id: 'tax_style',
+          version: 1,
+          status: 'draft',
+          rule_count: 0,
+          arc_count: 0,
+        })
+      )
+      const body: SetReportMappingRequest = {
+        entity_id: 'ent_1',
+        target_taxonomy_id: 'tax_style',
+        fixes: [
+          {
+            statement: 'balance',
+            line: 'Vendor financing',
+            move: 'is',
+            row: 'style:OtherLiabilities',
+          },
+        ],
+      }
+      await client.setReportMapping('graph_1', body)
+      expect(await requestBody(mockFetch)).toEqual(body)
     })
   })
 
