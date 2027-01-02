@@ -427,7 +427,9 @@ export class InvestorClient {
    * Store how one company's reported lines map into a framework. A mapping
    * is per company and framework; setting it again replaces the earlier one
    * and counts its version up. It is a draft until reviewed
-   * (`reviewReportMapping`).
+   * (`reviewReportMapping`). For a framework that is a reporting style, code
+   * places the report's lines and the body carries `fixes` in place of
+   * `rules`: the lines to read otherwise than code reads them.
    */
   async setReportMapping(
     graphId: string,

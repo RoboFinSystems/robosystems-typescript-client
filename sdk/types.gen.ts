@@ -12357,6 +12357,39 @@ export type LoginRequest = {
 };
 
 /**
+ * MappingFix
+ *
+ * How one line of a report is read, in place of what code makes of it, for
+ * a framework that is a reporting style. It never changes a value.
+ */
+export type MappingFix = {
+    /**
+     * Statement
+     *
+     * The statement the line is on.
+     */
+    statement: 'income' | 'balance' | 'cashflow';
+    /**
+     * Line
+     *
+     * The line, as the report names it.
+     */
+    line: string;
+    /**
+     * Move
+     *
+     * `is`: the line is read as the row named in `row`. `is not`: it is not what its name says, and is placed as a line with no name the style knows. `no value`: it carries nothing. `answered`: an answer for a line code left on the line for what a total's named lines do not take; it moves the line to `row` only where no total the report states changes by it, and is ignored otherwise.
+     */
+    move: 'is' | 'is not' | 'no value' | 'answered';
+    /**
+     * Row
+     *
+     * For `is` and `answered`: the framework's line or total.
+     */
+    row?: string | null;
+};
+
+/**
  * MappingPeriod
  *
  * One period of a mapping read against a report.
@@ -23647,12 +23680,20 @@ export type SetReportMappingRequest = {
     target_taxonomy_id: string;
     /**
      * Rules
+     *
+     * One rule a framework line. Required, at least one, unless the framework is a reporting style: code places a report's lines into a style, and the mapping holds only `fixes`.
      */
-    rules: Array<MappingRule>;
+    rules?: Array<MappingRule>;
     /**
      * Ties
      */
     ties?: Array<MappingTie>;
+    /**
+     * Fixes
+     *
+     * For a framework that is a reporting style only: the lines read otherwise than code reads them.
+     */
+    fixes?: Array<MappingFix>;
     /**
      * Suggested By
      *
